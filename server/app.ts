@@ -18,6 +18,22 @@ export function createApp(options: AppOptions) {
   const app = express();
   app.disable("x-powered-by");
   if (options.production) app.set("trust proxy", 1);
+  // Parser diagnostics for this route must never echo submitted credential text.
+  const parseConnection = express.json({ limit: "4kb", inflate: false });
+  app.post("/api/projects/:projectId/assistant/connection", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    if (!req.is("application/json")) {
+      res.status(415).json({ message: "Use JSON for connection settings." });
+      return;
+    }
+    parseConnection(req, res, (err) => {
+      if (err) {
+        res.status(400).json({ message: "Invalid connection request." });
+        return;
+      }
+      next();
+    });
+  });
   app.use(express.json({ limit: "6mb", inflate: false }));
   app.use(express.urlencoded({ extended: false, limit: "6mb", inflate: false, parameterLimit: 1000 }));
   app.use(boundRequestStructure);
@@ -55,7 +71,7 @@ export function createApp(options: AppOptions) {
     try { await options.storage.getProject(0); res.json({status:"ok"}); }
     catch { res.status(503).json({status:"unavailable"}); }
   });
-  setupAuth(app, options.storage, options);
+  setupAuth(app, options.storage, options, id => options.assistant?.personal?.endSession(id));
   registerRoutes(app, options.storage, options.uploadDir, options.assistant);
   app.use("/api", (_req, res) => res.status(404).json({ message: "Not found" }));
   app.use(errorHandler);
