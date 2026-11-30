@@ -1,5 +1,5 @@
 {
-  "guideVersion": "1.2.0",
+  "guideVersion": "1.3.0",
   "routes": {
     "/admin/feedback": "feedback",
     "/": "projects",
@@ -8,7 +8,8 @@
     "/project/:id/storyboard": "storyboard",
     "/project/:id/outline": "outline",
     "/project/:id/story-bible": "bible",
-    "/auth": "projects"
+    "/auth": "projects",
+    "/help/install": "home-screen"
   },
   "sections": {
     "start": [
@@ -122,11 +123,26 @@
       "client/src/components/rich-text-editor/word-finder.tsx",
       "client/src/components/rich-text-editor/word-selection.ts",
       "client/src/lib/wordnet.ts"
+    ],
+    "duplicate": [
+      "client/src/components/duplicate-chapter.tsx",
+      "server/chapter-copy.ts",
+      "docs/DUPLICATE_CHAPTER.md"
+    ],
+    "workspace-assistant": [
+      "client/src/components/assistant/workspace-assistant.tsx",
+      "client/src/components/assistant/sources.tsx",
+      "server/assistant/routes.ts",
+      "shared/workspace-assistant.ts"
+    ],
+    "home-screen": [
+      "client/src/pages/home-screen-guide.tsx",
+      "client/src/components/help/android-install-steps.tsx",
+      "docs/HOME_SCREEN_GUIDE.md"
     ]
   },
   "optionalNotIncluded": [
-    "plot-hole review tools (39edbdd)",
-    "iPad/Android Home Screen guide"
+    "plot-hole review tools (39edbdd)"
   ],
   "unsupported": [
     "generic manuscript import",

@@ -26,6 +26,15 @@ jobs:
       - run: npm run build
       - name: Install disposable browser-test tooling
         run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.65.1
+      - run: node tests/browser-workspace-assistant.mjs
+      - run: node tests/browser-workspace-assistant.mjs
+        env:
+          QQ_BROWSER_ENGINE: webkit
+      - run: node --import tsx tests/browser-install-guide.mts
+      - run: node --import tsx tests/browser-chapter-copy.mts
+      - run: node --import tsx tests/browser-chapter-copy.mts
+        env:
+          QQ_BROWSER_ENGINE: webkit
       - run: node tests/browser-prose-history.mjs
       - run: node tests/browser-history-word-finder.mjs
       - run: node tests/browser-history-word-finder.mjs
@@ -35,5 +44,8 @@ jobs:
         if: always()
         with:
           name: writing-history-synthetic-browser
-          path: artifacts/history/
+          path: |
+            artifacts/history/
+            artifacts/assistant/
+            .local/ipad-guide-review/
           retention-days: 14

@@ -1,4 +1,5 @@
 import { registerAgentRoutes } from "./agent-access";
+import type { AssistantRuntime } from "./assistant/provider";
 import express, { type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import { MulterError } from "multer";
@@ -10,6 +11,7 @@ import { boundRequestStructure } from "./request-limits";
 export interface AppOptions extends AuthOptions {
   storage: IStorage;
   uploadDir?: string;
+  assistant?: AssistantRuntime;
 }
 
 // Importing/creating an app never opens a database or a listening socket.
@@ -56,7 +58,7 @@ export function createApp(options: AppOptions) {
   });
   setupAuth(app, options.storage, options);
   registerAgentRoutes(app, options.storage, !!options.production);
-  registerRoutes(app, options.storage, options.uploadDir);
+  registerRoutes(app, options.storage, options.uploadDir, options.assistant);
   app.use("/api", (_req, res) => res.status(404).json({ message: "Not found" }));
   app.use(errorHandler);
   return app;

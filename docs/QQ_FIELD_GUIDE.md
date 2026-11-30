@@ -1,7 +1,7 @@
 # Quantum Quill field guide
 
-Guide version: 1.2.0
-Verified baseline: release `ce88058` plus local MCP 0.1.0 (permissions, setup and guide); November 18, 2026.
+Guide version: 1.3.0
+Verified baseline: integration `e4a522b` plus local MCP 0.1.0 (permissions, setup and guide); November 30, 2026. The merged workspace assistant is included but provider activation and personal provider connections are not supplied by MCP.
 Audience: writers and their explicitly authorized assistants. Examples are fictional.
 
 This is the canonical Markdown source. The local MCP executable and desktop bundle embed the same bytes at build time. It describes this feature build, not every historical branch or the live hosted alpha. Start with the index; retrieve only sections needed for the current task.
@@ -37,6 +37,9 @@ Use `qq_get_guide` with a section ID below, or read `qq-guide://index` and the l
 | formatting | Format prose, use Quill Styles, search/replace and work in focus mode. |
 | history | Preview, compare, keep, download and explicitly restore saved prose versions. |
 | word-finder | Look up an English word and deliberately replace a safe selection. |
+| duplicate | Make an independent chapter/scene copy and understand export/history effects. |
+| workspace-assistant | Discuss explicitly selected sources in the read-only in-app panel. |
+| home-screen | Find the iPad/Android Home Screen help page and installation limits. |
 | organize | Reorder chapters/scenes and move scenes within the project. |
 | bible | Create/develop all seven Story Bible types; handle archive/legacy/source data. |
 | relationships | Connect Bible entries with typed links and backlinks. |
@@ -248,6 +251,49 @@ Editing the document, changing the selection or switching chapter/scene invalida
 The English-only Open English WordNet 2025 data ships with QQ. Lookup fetches same-origin static data shards, not a third-party dictionary or model service; it does not send the selected word or manuscript as a query. This does not make the whole app offline-capable. Browser decompression support is required; unavailable lookup reports an error without blocking writing.
 
 **MCP:** no Word Finder tool is exposed. Use the UI for lookup and selection replacement. A general manuscript update is not equivalent to an editor selection operation and still requires explicit permission, fresh revisions and reviewed content.
+
+<!-- section: duplicate -->
+## Duplicate a chapter for a deliberate experiment
+<a id="duplicate"></a>
+
+1. In **Write**, open the chapter's **Options for [chapter title]** menu and choose **Duplicate Chapter**.
+2. Let pending writing save. Resolve any save error, revision conflict or recovered draft before continuing.
+3. Review the copy dialog and choose **Create copy**. The new chapter appears after the original with a unique “(copy)” title and is selected when the save gate permits navigation.
+4. Rename the copy to explain its purpose. Edit it and reopen the original to check that the original prose is unchanged.
+
+A chapter-mode copy preserves rich prose. A scene-mode copy gets new scene and beat IDs, preserves scene order/prose/plans and valid scene-specific references, and shares the same project Bible facts. Plot-section links remain with the original. Copies have fresh revisions and start independent saved history on their first changed save; they do not inherit earlier versions. Stale source/order previews and invalid references reject the entire copy. A retry after a lost response reuses the same copy request.
+
+Example: duplicate a fictional arrival chapter to try a different viewpoint. The duplicate is an ordinary manuscript chapter and **will be exported**. Draft status does not hide it from export, and this is not a named alternate-draft system. Resolve which chapters belong in the final manuscript before exporting.
+
+**MCP:** no duplicate-chapter tool is exposed. Ask the writer to use the UI rather than reconstructing a copy with creation tools and losing relationships or order. After the UI copy, list/read its fresh IDs in the explicitly permitted project; manuscript reads/edits still require the separate permissions and current revisions. A newer MCP edit invalidates an older duplicate preview.
+
+<!-- section: workspace-assistant -->
+## Discuss selected sources with the workspace assistant
+<a id="workspace-assistant"></a>
+
+This is the in-app **Assistant** panel across Overview, Storyboard, Outline, Story Bible and Write. It is separate from the external MCP connection. It provides read-only discussion and has no Apply/edit command. Its merged implementation can render while generation is unavailable; this MCP work does not activate a provider, allowance or personal OpenAI/Claude connection.
+
+1. Open **Assistant** in the workspace. On wide Write screens it uses the context pane; compact layouts use a dismissible dialog.
+2. Open **Sources**. Start with no sources, then explicitly choose up to four saved project/plan/plot/outline/Bible sources. Inspect the displayed text before sending. Each source is bounded to 2,400 characters; it is not the full project or proof that omitted text does not exist.
+3. In Write, enable **Include manuscript text** only if you want a saved prose excerpt or **Selected passage at Send**. The selection is read at Send and may contain unsaved text. This action does not force autosave or inspect recovery journals.
+4. If a provider is configured, enter a question and choose **Send**. Read the reply as a suggestion; numbered citations open the exact supplied snapshots. Example: “Which detail in these two fictional source notes needs clarification?”
+5. If a selected saved source changed, remove and add it again to review the new preview. Do not retry an old digest after an MCP or ordinary writing edit. **Stop** cancels an active reply; **New chat** clears the conversation and question.
+
+The conversation keeps up to 12 exchanges in tab memory. Closing the panel keeps it; navigation to another workspace/document, account/project change or reload clears it. Retry uses the failed turn's source selection. Provider-unavailable messaging is an actual configuration boundary, not a live connection. Personal-provider login and subscriptions are not implemented in this build.
+
+**MCP:** there is no tool to invoke this panel/provider or read its chat. The panel uses the signed-in browser session and explicit per-question sources. MCP keys cannot authenticate its routes, and panel manuscript consent does not enable MCP manuscript access. MCP settings also do not control what the signed-in writer explicitly shares through this independent panel. No provider calls are made by the MCP bridge itself.
+
+<!-- section: home-screen -->
+## Open the Home Screen installation help
+<a id="home-screen"></a>
+
+From Login or the shared **Help** menu choose **Add QQ to your Home Screen**. The public `/help/install` page opens independently of your writing tab. Choose the iPad Safari or Android Chrome section and follow its five numbered steps; step buttons change the original illustrations, while all text stays visible.
+
+The iPad section explains the browser's Share/Add to Home Screen flow. The Android section distinguishes an offered Install action from Create shortcut, which opens in the browser. Open QQ from the resulting icon and sign in if prompted. The page's Open Quantum Quill link stays on the current origin; a local Mac URL is not reachable as that same localhost address on a tablet.
+
+The guide is browser help, not an App Store/Google Play listing or proof of installation on hardware. No offline capability, persistent sign-in, specific installed icon or standalone Android launch is guaranteed. The illustrations use fictional QQ data; physical iPad/Android installation remains unverified by this MCP integration.
+
+**MCP:** no device installation/navigation tool. Explain this UI recipe without treating the local app API as a remote MCP endpoint.
 
 <!-- section: organize -->
 ## Organize the manuscript without rewriting it
@@ -471,11 +517,11 @@ IDs above are illustrative, never defaults. Successful project responses contain
 ## What is available here, optional elsewhere, or unsupported
 <a id="boundaries"></a>
 
-Available in this baseline: project setup/navigation; Storyboard templates/sections; Blueprint scene planning; scene outline and separate outline notes; continuous/scene-mode writing; formatting/styles/search; saved prose version history and dry-run retention review; Word Finder; manuscript organization; seven-type guided Story Bible; typed relationships/backlinks; scene references and current-scene connection scanning; durable draft/conflict review; real export/print preview; private feedback; local MCP permissions and bounded writes; this client setup/guide.
+Available in this baseline: project setup/navigation; Storyboard templates/sections; Blueprint scene planning; scene outline and separate outline notes; continuous/scene-mode writing; formatting/styles/search; saved prose version history and dry-run retention review; Word Finder; manuscript organization; seven-type guided Story Bible; typed relationships/backlinks; scene references and current-scene connection scanning; durable draft/conflict review; real export/print preview; private feedback; local MCP permissions and bounded writes; this client setup/guide; Duplicate Chapter; Home Screen help; the read-only workspace assistant panel (generation requires separate configuration).
 
-**Not bundled here:** the separately committed plot-review branch (`39edbdd`) adds five `qq_review_*` tools and a manually invoked review prompt. If installed later, it uses the connected assistant as reasoning layer, verifies evidence references and does not auto-edit. This build exposes none of those tools. Plot-structure video guides are included in the reviewed release baseline and are UI-only; they do not add MCP tools. Plot review is not a prerequisite for connection. The release baseline’s Help and interface tour are included. The separate iPad/Android installation guide is not included here. Do not advertise optional controls/tools merely because this guide mentions their status.
+**Not bundled here:** the separately committed plot-review branch (`39edbdd`) adds five `qq_review_*` tools and a manually invoked review prompt. If installed later, it uses the connected assistant as reasoning layer, verifies evidence references and does not auto-edit. This build exposes none of those tools. Plot-structure video guides are included in the reviewed release baseline and are UI-only; they do not add MCP tools. Plot review is not a prerequisite for connection. The release baseline’s Help and interface tour are included. The iPad/Android Home Screen guide and Duplicate Chapter are included in this integration. The read-only workspace assistant is also included but provider activation/personal connections are separate and not enabled by MCP. Do not advertise optional controls/tools merely because this guide mentions their status.
 
-**Unsupported/unverified:** generic manuscript/file import or restore UI; automatic chapter-to-scenes conversion; word-level tracked changes; shared realtime coauthoring; general project-wide semantic search or scanner; independent graph visualization/timeline/calendar inference; automatic world-rule/plot-hole judgments; model/provider/chat/token-usage UI in QQ; hosted/public MCP, remote OAuth, tunnels or cloud-to-Mac bridges; filesystem/shell tools; one-click Codex import; live client-presence indicators; automatic extension updates. Historical/unused components or backend fields do not prove a writer-facing feature is routed.
+**Unsupported/unverified:** generic manuscript/file import or restore UI; automatic chapter-to-scenes conversion; word-level tracked changes; shared realtime coauthoring; general project-wide semantic search or scanner; independent graph visualization/timeline/calendar inference; automatic world-rule/plot-hole judgments; personal-provider login, subscription connection and token-usage UI in QQ; hosted/public MCP, remote OAuth, tunnels or cloud-to-Mac bridges; filesystem/shell tools; one-click Codex import; live client-presence indicators; automatic extension updates. Historical/unused components or backend fields do not prove a writer-facing feature is routed.
 
 Client compatibility is specific: the local package and real MCP protocol round trip are tested on this Mac with fictional data. Official Claude extension and Codex local configuration mechanisms were checked. No real user credentials were installed into an external assistant during implementation, and no actual Claude/Codex account conversation was run. A client-specific install dialog/policy/runtime can still require user action.
 

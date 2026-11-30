@@ -149,3 +149,55 @@ test('stdio startup, EOF and signals close without logs',async()=>{
   for(const signal of ['SIGINT','SIGTERM'] as const){const {client,transport,stderr}=await connect();const closed=new Promise<void>(r=>client.onclose=r);process.kill(transport.pid!,signal);await closed;await client.close();assert.equal(stderr(),'');}
   for(const token of [key,'invalid-secret']){const p=spawn(process.execPath,[executable],{env:{QQ_MCP_ORIGIN:origin,QQ_MCP_TOKEN:token},stdio:['pipe','pipe','pipe']});let stdout='',stderr='';p.stdout.on('data',s=>stdout+=s);p.stderr.on('data',s=>stderr+=s);p.stdin.end();const [code]=await once(p,'exit');assert.equal(code,token===key?0:1);assert.equal(stdout,'');assert(!stderr.includes(token));}
 });
+
+test('chapter copies retain independent MCP prose/history and reject stale copy previews',async()=>{
+  await settings({enabled:true,projectIds:[project.id],allProjects:false,allowWrites:true,allowManuscript:true});await rotate();
+  const {client}=await connect();
+  try{
+    for(const mode of ['chapter','scenes'] as const){
+      const prose=`<p>A <strong>quiet</strong> tower. <span data-qq-entry="${bible.id}">Mira</span> waits.</p>`;
+      const parent=await storage.createChapter({projectId:project.id,title:`Fictional copy ${mode}`,writingMode:mode,content:mode==='chapter'?prose:'',order:50});
+      const original=mode==='chapter'?parent:await storage.createScene({projectId:project.id,chapterId:parent.id,title:'Fictional signal',content:prose,order:0});
+      const endpoint=`/api/chapters/${parent.id}/duplicate`,preview=await browser(endpoint);assert.equal(preview.status,200);
+      const args={snapshot:preview.body.snapshot,requestId:randomUUID()},copy=await browser(endpoint,'POST',args);assert.equal(copy.status,201);
+      assert.deepEqual((await browser(endpoint,'POST',args)).body,copy.body);
+      const recordId=mode==='chapter'?copy.body.chapterId:copy.body.firstSceneId, idField=mode==='chapter'?'chapterId':'sceneId';
+      const read=()=>call(client,mode==='chapter'?'qq_get_chapter':'qq_get_scene',{projectId:project.id,[idField]:recordId});
+      const row=data(await read());assert.equal(row.content,prose);assert.notEqual(row.id,original.id);
+      const changed=prose+'<p>Only the copy changes.</p>';
+      data(await call(client,mode==='chapter'?'qq_update_chapter':'qq_update_scene',{projectId:project.id,[idField]:recordId,revision:row.revision,patch:{content:changed}}));
+      assert.equal(data(await read()).content,changed);
+      assert.equal((mode==='chapter'?await storage.getChapter(original.id):await storage.getScene(original.id))!.content,prose);
+      const resource=mode==='chapter'?'chapters':'scenes',versions=await storage.listProseVersions(project.id,resource,recordId);
+      assert.equal(versions.length,2);
+      const bodies=await Promise.all(versions.map(v=>storage.getProseVersion(project.id,resource,recordId,v.id)));
+      assert.deepEqual(new Set(bodies.map(v=>v!.content)),new Set([prose,changed]));
+      const fresh=await browser(`/api/chapters/${copy.body.chapterId}/duplicate`);
+      const current=data(await read());data(await call(client,mode==='chapter'?'qq_update_chapter':'qq_update_scene',{projectId:project.id,[idField]:recordId,revision:current.revision,patch:{content:changed+'<p>Newer MCP edit.</p>'}}));
+      const before=(await storage.getProjectChapters(project.id)).length;
+      assert.equal((await browser(`/api/chapters/${copy.body.chapterId}/duplicate`,'POST',{snapshot:fresh.body.snapshot,requestId:randomUUID()})).status,409);
+      assert.equal((await storage.getProjectChapters(project.id)).length,before);
+    }
+  }finally{await client.close();}
+});
+
+test('workspace assistant previews become stale after MCP edits and cannot inherit MCP credentials',async()=>{
+  await settings({enabled:true,allowWrites:true,allowManuscript:true});await rotate();
+  const {client}=await connect(),base=`/api/projects/${project.id}/assistant`;
+  try{
+    const source={kind:'chapter',id:chapter.id};
+    assert.equal((await browser(base+'/preview','POST',{source,manuscript:false})).status,400);
+    const preview=await browser(base+'/preview','POST',{source,manuscript:true});assert.equal(preview.status,200);
+    const row=data(await call(client,'qq_get_chapter',{projectId:project.id,chapterId:chapter.id}));
+    const next='<p>A new fictional observation.</p>';
+    data(await call(client,'qq_update_chapter',{projectId:project.id,chapterId:chapter.id,revision:row.revision,patch:{content:next}}));
+    assert.equal((await browser(base+'/ask','POST',{workspace:'Write',question:'Discuss this fictional source.',manuscript:true,sources:[{...source,digest:preview.body.digest}]})).status,409);
+    const fresh=await browser(base+'/preview','POST',{source,manuscript:true});assert.equal(fresh.status,200);assert.notEqual(fresh.body.digest,preview.body.digest);
+    assert.equal((await browser(base+'/ask','POST',{workspace:'Write',question:'Discuss.',manuscript:true,sources:[{...source,digest:fresh.body.digest}]})).status,503);
+    const bearer=await fetch(origin+base+'/preview',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({source,manuscript:true})});assert.equal(bearer.status,401);
+    assert.equal((await browser(`/api/projects/${foreign.id}/assistant`)).status,404);
+    await settings({allowManuscript:false});denied(await call(client,'qq_get_chapter',{projectId:project.id,chapterId:chapter.id}),'MANUSCRIPT_DISABLED');
+    assert.equal((await browser(base+'/preview','POST',{source,manuscript:true})).status,200);
+    assert.equal((await storage.getChapter(chapter.id))!.content,next);
+  }finally{await client.close();}
+});

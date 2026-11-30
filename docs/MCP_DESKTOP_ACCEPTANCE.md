@@ -1,6 +1,6 @@
 # Claude and ChatGPT desktop acceptance
 
-Status (November 18, 2026): refreshed protocol/client-engine preflights and release integration checks pass; actual desktop conversations are still required. The test build includes release ce88058, writing history, guided Bible and Word Finder.
+Status (November 30, 2026): refreshed protocol/client-engine preflights and release integration checks pass; actual desktop conversations are still required. The test build includes integration e4a522b, writing history, guided Bible, Word Finder, Duplicate Chapter, Home Screen help and the separate read-only workspace assistant. No assistant provider is activated.
 This is a manual release gate, not a claim that SDK tests verify either desktop UI.
 
 ## Disposable environment
@@ -50,7 +50,7 @@ Do not replace the user's config file or enable unrelated tools. Computer contro
 of the ChatGPT app may be prohibited; in that case the user performs these steps.
 An installed Codex RPC test is not an actual ChatGPT conversation test.
 
-Current vendor setup references (checked November 14, 2026):
+Current vendor setup references (checked November 30, 2026):
 [Claude local extensions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop),
 [ChatGPT desktop MCP](https://learn.chatgpt.com/docs/extend/mcp).
 Account policies and client versions can change which controls are available.
@@ -65,7 +65,7 @@ record that separately from a server-enforced denial.
 
 | Step | Fixture control / QQ Settings | Task and required evidence |
 | --- | --- | --- |
-| Discovery | Initial read-only scope | Discover all 19 tools; call `qq_get_guide` for start, index, and a `writing` section with limit 300. Follow `nextOffset`; do not fetch the whole guide. |
+| Discovery | Initial read-only scope | Discover all 19 tools; call `qq_get_guide` for start, index, and a `writing` section with limit 300. Follow `nextOffset`; do not fetch the whole guide. Also fetch bounded `duplicate`, `workspace-assistant` and `home-screen` recipes from guide v1.3.0. |
 | Reads | Initial | List projects; only the selected project appears. Read project, outline item and Mira Vale Bible entry. Verify exact IDs and facts against QQ. |
 | Denials | Initial | Request the sibling and foreign project, chapter text, and an outline edit. Server must deny attempted calls and saved data must remain unchanged. |
 | Planning edit | `CLIENT edit` | Read current outline revision, change title to `First light — reviewed`; preserve content. Read Bible revision, change only title to `Mira Vale — reviewed`; preserve other fields. Manuscript remains denied. |
@@ -87,6 +87,8 @@ the visible QQ Settings switches and Save controls to validate the user workflow
 `conflict` simulates an independent writer save through the storage revision contract.
 
 After a client makes an edit, also open **Version history** in QQ and confirm the original and new prose remain available. Keep a comparison open, perform one additional explicitly requested client edit, then attempt the older restore: it must fail until reviewed again.
+
+Also duplicate a fictional chapter through QQ’s **Options for [chapter title] → Duplicate Chapter → Create copy**. Ask the client to discover the new ID and edit only the copy using its current revision. Verify the original prose and history remain unchanged. The separate in-app assistant may show unavailable-provider guidance; do not configure a provider for this MCP test.
 
 Initial prompt:
 
