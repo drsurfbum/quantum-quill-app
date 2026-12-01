@@ -275,7 +275,10 @@ try {
     switcher.evaluate(() => localStorage.setItem("quantum-quill:session", crypto.randomUUID()));
   await announce();
   await panel.waitFor({ state: "hidden" });
-  await page.goto(base + "/project/" + (await own.json()).id);
+  // Follow the replacement account's actual project link after its dashboard loads.
+  const switchedProject = "/project/" + (await own.json()).id;
+  await page.locator(`a[data-tour-project][href="${switchedProject}"]`).click();
+  await page.waitForURL(u => u.pathname === switchedProject);
   await open();
   await question.fill("Wait for navigation.");
   await byButton("Send").click();
@@ -289,7 +292,8 @@ try {
   assert.equal(back.status(), 200);
   await announce();
   await panel.waitFor({ state: "hidden" });
-  await goto("");
+  await page.locator('a[data-tour-project][href="/project/1"]').click();
+  await page.waitForURL(u => u.pathname === "/project/1");
   await open();
   assert.equal(await panel.locator("article").count(), 0);
   assert.equal(await question.inputValue(), "");

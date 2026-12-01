@@ -30,6 +30,10 @@ jobs:
       - run: node tests/browser-workspace-assistant.mjs
         env:
           QQ_BROWSER_ENGINE: webkit
+      - run: node tests/browser-personal-assistant.mjs
+      - run: node tests/browser-personal-assistant.mjs
+        env:
+          QQ_BROWSER_ENGINE: webkit
       - run: node --import tsx tests/browser-install-guide.mts
       - run: node --import tsx tests/browser-chapter-copy.mts
       - run: node --import tsx tests/browser-chapter-copy.mts

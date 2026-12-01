@@ -39,7 +39,7 @@ export const requireUser: RequestHandler = (req, res, next) => {
   next();
 };
 
-export function setupAuth(app: Express, storage: IStorage, options: AuthOptions) {
+export function setupAuth(app: Express, storage: IStorage, options: AuthOptions, endAssistantSession?: (id: string) => void) {
   if (!options.secret || options.secret.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters");
   const cookie = { secure: !!options.production, httpOnly: true, sameSite: "lax" as const, path: "/" };
   app.use(session({
@@ -66,6 +66,7 @@ export function setupAuth(app: Express, storage: IStorage, options: AuthOptions)
       const data = registrationSchema.parse(req.body);
       if (await storage.getUserByUsername(data.username)) { res.status(409).json({ message: "Username already exists" }); return; }
       const user = await storage.createUser({ ...data, password: await hashPassword(data.password) });
+      endAssistantSession?.(req.sessionID);
       req.login(user, (error) => {
         if (error) return next(error);
         req.session.save((error) => error ? next(error) : res.status(201).json(publicUser(user)));
@@ -78,6 +79,7 @@ export function setupAuth(app: Express, storage: IStorage, options: AuthOptions)
     passport.authenticate("local", (error: unknown, user: UserType | false) => {
       if (error) return next(error);
       if (!user) { res.status(401).json({ message: "Invalid username or password" }); return; }
+      endAssistantSession?.(req.sessionID);
       req.login(user, (error) => {
         if (error) return next(error);
         req.session.save((error) => error ? next(error) : res.json(publicUser(user)));
@@ -85,6 +87,7 @@ export function setupAuth(app: Express, storage: IStorage, options: AuthOptions)
     })(req, res, next);
   });
   app.post("/api/logout", requireUser, (req, res, next) => {
+    endAssistantSession?.(req.sessionID);
     req.logout((error) => {
       if (error) return next(error);
       req.session.destroy((error) => {

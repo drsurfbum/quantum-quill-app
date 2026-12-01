@@ -1,3 +1,5 @@
+import { ConnectionSetup } from "./connection-setup";
+import type { AssistantStatus } from "@shared/assistant-connection";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Feather, X, ArrowUp, BookOpen } from "lucide-react";
@@ -68,6 +70,7 @@ function Drawer({ children, close }: { children: ReactNode; close: () => void })
 type Turn = {
   id: string;
   query: Question;
+  connectionVersion?: string;
   answer: string;
   sources: Snapshot[];
   status: "running" | "done" | "failed";
@@ -123,9 +126,12 @@ function Assistant({
   const base = `/api/projects/${project}/assistant`;
   const [open, setOpen] = useState(false),
     [wide, setWide] = useState(() => window.matchMedia?.("(min-width:1200px)").matches ?? false);
-  const [provider, setProvider] = useState<string | null | undefined>(),
+  const [status, setStatus] = useState<AssistantStatus>(),
     [connectionError, setConnectionError] = useState(false);
-  const [section, setSection] = useState<"chat" | "sources">("chat"),
+  const provider = status?.provider;
+  const [reload, setReload] = useState(0);
+  const statusEpoch = useRef(0);
+  const [section, setSection] = useState<"chat" | "sources" | "setup">("chat"),
     [draft, setDraft] = useState("");
   const [selected, setSelected] = useState<Snapshot[]>([]),
     [consent, setConsent] = useState(false),
@@ -161,20 +167,43 @@ function Assistant({
   useEffect(() => {
     if (!open) return;
     const c = new AbortController();
+    const epoch = ++statusEpoch.current;
     setConnectionError(false);
     void request(base, account, "", c.signal)
       .then((r) => r.json())
       .then((data) => {
-        if (!c.signal.aborted) setProvider(data.provider);
+        if (!c.signal.aborted && epoch === statusEpoch.current && currentAccount() === account)
+          setStatus(data);
       })
       .catch(() => {
-        if (!c.signal.aborted) {
-          setProvider(null);
+        if (!c.signal.aborted && epoch === statusEpoch.current) {
+          setStatus({ provider: null });
           setConnectionError(true);
         }
       });
     return () => c.abort();
-  }, [open, base, account]);
+  }, [open, base, account, reload]);
+  useEffect(() => {
+    if (!open) return;
+    const refresh = () => setReload((n) => n + 1);
+    window.addEventListener("focus", refresh);
+    const channel =
+      typeof BroadcastChannel === "function" ? new BroadcastChannel("qq-assistant-connection") : undefined;
+    channel?.addEventListener("message", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      channel?.close();
+    };
+  }, [open]);
+  useEffect(() => {
+    const connection = status?.connection;
+    if (!open || !connection) return;
+    // A test may finish in a tab that closes before it can announce its result.
+    const delay = connection.state === "testing" ? 1000 : connection.expiresInMs;
+    if (delay === undefined) return;
+    const timer = window.setTimeout(() => setReload((n) => n + 1), delay + 1);
+    return () => window.clearTimeout(timer);
+  }, [open, status]);
   function clearChat() {
     active.current?.abort();
     active.current = null;
@@ -191,6 +220,7 @@ function Assistant({
   }
   function retryAllowed(t: Turn) {
     return (
+      t.connectionVersion === status?.connection?.version &&
       (!t.query.manuscript || consent) &&
       (!t.query.passage || passage) &&
       t.query.sources.every((s) => selected.some((chosen) => chosen.digest === s.digest))
@@ -230,11 +260,18 @@ function Assistant({
     readingLatest.current = true;
     setError("");
     setSection("chat");
-    const turn: Turn = { id, query, answer: "", sources: [], status: "running" };
+    const turn: Turn = {
+      id,
+      query,
+      connectionVersion: status?.connection?.version,
+      answer: "",
+      sources: [],
+      status: "running",
+    };
     setTurns((ts) => (retry ? ts.map((t) => (t.id === id ? turn : t)) : [...ts.slice(-11), turn]));
     if (!retry) setDraft("");
     try {
-      const response = await request(base, account, "/ask", c.signal, query);
+      const response = await request(base, account, "/ask", c.signal, query, turn.connectionVersion);
       await readAnswer(response, (event) => {
         if (c.signal.aborted || active.current !== c || currentAccount() !== account) return;
         patch(id, (t) =>
@@ -248,6 +285,7 @@ function Assistant({
         );
       });
     } catch (reason) {
+      if (active.current === c && !c.signal.aborted) setReload((n) => n + 1);
       if (active.current === c && currentAccount() === account)
         patch(id, (t) => ({
           ...t,
@@ -290,6 +328,15 @@ function Assistant({
           <BookOpen size={14} /> Sources ({selected.length + Number(passage)})
         </button>
         <button
+          aria-pressed={section === "setup"}
+          onClick={() => {
+            setSection("setup");
+            setReload((n) => n + 1);
+          }}
+        >
+          Setup
+        </button>
+        <button
           className="qq-new-chat"
           aria-label="Clear conversation and start a new chat"
           onClick={clearChat}
@@ -306,7 +353,23 @@ function Assistant({
             readingLatest.current = view.scrollHeight - view.clientHeight - view.scrollTop < 32;
         }}
       >
-        {section === "sources" ? (
+        {section === "setup" ? (
+          <ConnectionSetup
+            base={base}
+            account={account}
+            status={status}
+            refresh={() => setReload((n) => n + 1)}
+            onChange={() => {
+              statusEpoch.current++;
+              setReload((n) => n + 1);
+              if (typeof BroadcastChannel === "function") {
+                const channel = new BroadcastChannel("qq-assistant-connection");
+                channel.postMessage("changed");
+                channel.close();
+              }
+            }}
+          />
+        ) : section === "sources" ? (
           <Sources
             {...{
               base,
@@ -381,56 +444,60 @@ function Assistant({
           </>
         )}
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          composer.current?.focus({ preventScroll: true });
-          void send();
-        }}
-        className="qq-composer"
-      >
-        <small role="status">
-          {provider === undefined
-            ? "Checking availability…"
-            : provider === null
-              ? connectionError
-                ? "Connection unavailable. Reopen to retry."
-                : "Assistant unavailable. Provider setup required."
-              : busy
-                ? "Receiving response…"
-                : `Each Send shares only this question and its selected sources with ${provider}.`}
-        </small>
-        {(selected.length > 0 || passage) && (
-          <button className="qq-summary" type="button" onClick={() => setSection("sources")}>
-            {[...selected.map((s) => s.title), ...(passage ? ["Editor selection"] : [])].join(" · ")}
-          </button>
-        )}
-        <label className="sr-only" htmlFor="qq-assistant-question">
-          Ask the assistant
-        </label>
-        <textarea
-          ref={composer}
-          id="qq-assistant-question"
-          rows={2}
-          maxLength={QUESTION_CHARS}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Ask the assistant…"
-        />
-        {error && <small role="alert">{error}</small>}
-        <div className="qq-send-row">
-          <span>Read-only</span>
-          {busy ? (
-            <button type="button" onClick={() => active.current?.abort()}>
-              Stop response
-            </button>
-          ) : (
-            <button className="qq-send" type="submit" disabled={!draft.trim() || !provider}>
-              <ArrowUp size={14} /> Send
+      {section !== "setup" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            composer.current?.focus({ preventScroll: true });
+            void send();
+          }}
+          className="qq-composer"
+        >
+          <small role="status">
+            {provider === undefined
+              ? "Checking availability…"
+              : provider === null
+                ? connectionError
+                  ? "Connection unavailable. Reopen to retry."
+                  : status?.connection
+                    ? "Connect your personal OpenAI key in Setup."
+                    : "Assistant unavailable. Provider setup required."
+                : busy
+                  ? "Receiving response…"
+                  : `Each Send shares only this question and its selected sources with ${provider}.`}
+          </small>
+          {(selected.length > 0 || passage) && (
+            <button className="qq-summary" type="button" onClick={() => setSection("sources")}>
+              {[...selected.map((s) => s.title), ...(passage ? ["Editor selection"] : [])].join(" · ")}
             </button>
           )}
-        </div>
-      </form>
+          <label className="sr-only" htmlFor="qq-assistant-question">
+            Ask the assistant
+          </label>
+          <textarea
+            ref={composer}
+            id="qq-assistant-question"
+            rows={2}
+            maxLength={QUESTION_CHARS}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Ask the assistant…"
+          />
+          {error && <small role="alert">{error}</small>}
+          <div className="qq-send-row">
+            <span>Read-only</span>
+            {busy ? (
+              <button type="button" onClick={() => active.current?.abort()}>
+                Stop response
+              </button>
+            ) : (
+              <button className="qq-send" type="submit" disabled={!draft.trim() || !provider}>
+                <ArrowUp size={14} /> Send
+              </button>
+            )}
+          </div>
+        </form>
+      )}
     </section>
   );
   return (
