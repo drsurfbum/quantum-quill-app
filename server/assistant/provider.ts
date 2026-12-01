@@ -1,10 +1,15 @@
 import { ANSWER_CHARS, type Workspace, type Snapshot } from "@shared/workspace-assistant";
+import { reportedCost, standardRate } from "./pricing";
 import { PersonalKeys } from "./personal-keys";
 import { AssistantUsage } from "./usage";
 
 export type AssistantInput = { workspace: Workspace; question: string; sources: Snapshot[] };
 export interface AssistantRuntime {
-  stream: (input: AssistantInput, signal: AbortSignal) => AsyncIterable<string>;
+  stream: (
+    input: AssistantInput,
+    signal: AbortSignal,
+    reportUsage?: (nanoUsd: number) => void,
+  ) => AsyncIterable<string>;
   usage: AssistantUsage;
   label: string;
   personal?: PersonalKeys;
@@ -18,14 +23,15 @@ export function openAIStream(
   transport: typeof fetch = fetch,
   testing = false,
 ): AssistantRuntime["stream"] {
-  return async function* (input, signal) {
+  return async function* (input, signal, reportUsage) {
     const response = await transport("https://api.openai.com/v1/responses", {
       method: "POST",
       redirect: "error",
       signal,
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gpt-5.4-mini-2026-03-17",
+        model: standardRate.model,
+        ...(reportUsage ? { service_tier: standardRate.tier } : {}),
         reasoning: { effort: "none" },
         instructions: testing ? "Reply with OK." : instructions,
         store: false,
@@ -71,6 +77,13 @@ export function openAIStream(
           buffer = buffer.slice(end + 1);
           if (!line.startsWith("data:")) continue;
           const event = JSON.parse(line.slice(5));
+          if (
+            reportUsage &&
+            ["response.completed", "response.incomplete", "response.failed"].includes(event.type)
+          ) {
+            const nanos = reportedCost(event.response);
+            if (nanos !== undefined) reportUsage(nanos);
+          }
           if (event.type === "response.completed" && length) return;
           if (["response.failed", "response.incomplete", "error"].includes(event.type))
             throw new Error("Incomplete provider response");
@@ -92,11 +105,14 @@ export function configuredAssistant(env: NodeJS.ProcessEnv): AssistantRuntime | 
   if (!path || path === ":memory:" || !["managed", "personal"].includes(mode)) return;
   if (mode === "managed" && !env.QQ_ASSISTANT_OPENAI_KEY) return;
   try {
-    const usage = new AssistantUsage(
-      path,
-      Number(env.QQ_ASSISTANT_DAILY_CALLS),
-      Number(env.QQ_ASSISTANT_ACCOUNT_DAILY_CALLS),
-    );
+    const usage =
+      mode === "personal"
+        ? new AssistantUsage(path, "personal")
+        : new AssistantUsage(
+            path,
+            Number(env.QQ_ASSISTANT_DAILY_CALLS),
+            Number(env.QQ_ASSISTANT_ACCOUNT_DAILY_CALLS),
+          );
     if (mode === "personal")
       return {
         label: "OpenAI · your API account",

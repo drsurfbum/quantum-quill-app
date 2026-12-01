@@ -72,6 +72,12 @@ export function ConnectionSetup({
       <a href="/help/openai-api-key-guide.pdf" target="_blank" rel="noopener noreferrer">
         Open the API key guide <span className="sr-only">(PDF, new tab)</span>
       </a>
+      {status?.spend && (
+        <p>
+          Your estimate includes QQ connection tests and questions across your projects. OpenAI shows your
+          final charges.
+        </p>
+      )}
       {connection ? (
         connection.state === "connected" ? (
           <>

@@ -31,7 +31,7 @@ export async function request(
         401: "Sign in to Quantum Quill again.",
         409: "The connection changed or is unavailable. Review the refreshed setup.",
         422: "The test did not finish. Check your key, Responses permission, model access and API billing.",
-        429: "The assistant is busy or the usage limit has been reached. Try again later.",
+        429: "Another request is in progress. Try again when it finishes.",
       };
       throw new Error(message[result.status] || "The connection request could not finish.");
     }

@@ -293,3 +293,12 @@ main:has(.qq-assistant-dock) {
 .qq-assistant-tabs {
   flex-wrap: wrap;
 }
+
+.qq-personal-spend {
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}

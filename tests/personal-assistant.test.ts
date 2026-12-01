@@ -15,7 +15,7 @@ function connect(version: string) {
 }
 
 test("the authenticated personal connection is session/account-bound and cannot spend the managed key", async () => {
-  const runtime = assistantFixture(),
+  const runtime = assistantFixture(true),
     managed = jest.spyOn(runtime, "stream");
   const inputs: { key: string; testing: boolean; input: AssistantInput }[] = [];
   runtime.personal = new PersonalKeys(
@@ -156,7 +156,7 @@ test("disconnect cancels outstanding tests and expired or superseded credentials
 });
 
 test("a failed credential stays disconnected and changing sign-in cancels an in-flight HTTP test", async () => {
-  const runtime = assistantFixture(),
+  const runtime = assistantFixture(true),
     managed = jest.spyOn(runtime, "stream");
   let begin!: () => void;
   const started = new Promise<void>((resolve) => {
@@ -203,17 +203,15 @@ test("a failed credential stays disconnected and changing sign-in cancels an in-
   runtime.usage.close();
 });
 
-test("personal mode needs only limits, persists no key, and uses a fixed bounded Responses call for testing", async () => {
+test("personal mode needs only the usage ledger, persists no key, and uses a fixed bounded Responses call for testing", async () => {
   const dir = mkdtempSync(join(tmpdir(), "qq-personal-")),
     file = join(dir, "usage.sqlite");
   try {
     const env = {
       QQ_ASSISTANT_BILLING_MODE: "personal",
       QQ_ASSISTANT_USAGE_DB: file,
-      QQ_ASSISTANT_DAILY_CALLS: "5",
-      QQ_ASSISTANT_ACCOUNT_DAILY_CALLS: "1",
     };
-    expect(configuredAssistant({ ...env, QQ_ASSISTANT_DAILY_CALLS: "" })).toBeUndefined();
+    expect(configuredAssistant({ ...env, QQ_ASSISTANT_USAGE_DB: "" })).toBeUndefined();
     const runtime = configuredAssistant(env)!;
     expect(runtime.personal).toBeDefined();
     const data =
@@ -232,7 +230,7 @@ test("personal mode needs only limits, persists no key, and uses a fixed bounded
     expect(body).toMatchObject({ input: "Reply with OK.", max_output_tokens: 16, store: false });
     expect(body.tools).toBeUndefined();
     expect(init.body).not.toContain(key);
-    expect(() => runtime.usage.reserve(1)).toThrow(/allowance/);
+    expect(runtime.usage.personal?.summary(1)).toMatchObject({ priced: 0, unpriced: 1 });
     keys.disconnect("session", 1, c.version);
     keys.endSession("session");
     runtime.usage.close();

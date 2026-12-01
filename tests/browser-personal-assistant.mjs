@@ -148,12 +148,25 @@ try {
   assert.equal(await input.inputValue(), "");
   await button(page, "Disconnect").waitFor();
   assert.equal(testRequests, 1);
+  const meter = page.getByRole("group", { name: "Personal API cost estimate" });
+  await meter.getByText(/USD\s+0\.000005/).waitFor();
+  assert.match(await meter.textContent(), /to date \(UTC\)/);
   const first = await connection();
   assert.equal(first.state, "connected");
   await button(page, "Chat").click();
   assert.equal(await question.inputValue(), "What happens after the storm?");
   await button(page, "Send").click();
   await button(page, "Quote reply in a follow-up").waitFor();
+  await meter.getByText(/USD\s+0\.00128/).waitFor();
+  assert.deepEqual(await editor.boundingBox(), originalBox);
+  assert.ok(
+    await editor.evaluate(
+      (el) =>
+        el.editor === window.originalEditor &&
+        el.editor.state.selection.from === 1 &&
+        el.editor.state.selection.to === 10,
+    ),
+  );
   assert.deepEqual(asks[0], {
     workspace: "Write",
     question: "What happens after the storm?",
@@ -181,6 +194,7 @@ try {
   await button(other, "Disconnect").click();
   await other.getByLabel("Personal API key", { exact: true }).waitFor();
   await page.getByText("Connect your personal OpenAI key in Setup.").waitFor();
+  await meter.getByText(/1 call pending or unpriced/).waitFor();
   await button(page, "Retry question").waitFor();
   assert.ok(await button(page, "Retry question").isDisabled());
   assert.ok(
@@ -238,6 +252,8 @@ try {
   await input.waitFor();
   assert.equal(await input.inputValue(), "");
   assert.ok(!(await consent.isChecked()));
+  await meter.getByText(/No priced calls yet/).waitFor();
+  assert.doesNotMatch(await meter.textContent(), /0\.00128|1 call pending/);
   assert.equal((await connection(projectID, secondId)).state, "disconnected");
   assert.ok(!JSON.stringify(await ctx.storageState({ indexedDB: true })).includes(key));
   assert.ok(

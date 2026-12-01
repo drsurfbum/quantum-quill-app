@@ -1,3 +1,4 @@
+import { SpendCounter } from "./personal-spend";
 import { ConnectionSetup } from "./connection-setup";
 import type { AssistantStatus } from "@shared/assistant-connection";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -200,10 +201,27 @@ function Assistant({
     if (!open || !connection) return;
     // A test may finish in a tab that closes before it can announce its result.
     const delay = connection.state === "testing" ? 1000 : connection.expiresInMs;
-    if (delay === undefined) return;
-    const timer = window.setTimeout(() => setReload((n) => n + 1), delay + 1);
+    const now = new Date();
+    const nextMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+    // Re-read the period even when a disconnected panel stays open overnight.
+    const refreshIn = Math.min(
+      delay ?? Infinity,
+      status?.spend ? nextMonth - now.getTime() : Infinity,
+      2_147_483_646,
+    );
+    if (delay === undefined && !status?.spend) return;
+    const timer = window.setTimeout(() => setReload((n) => n + 1), refreshIn + 1);
     return () => window.clearTimeout(timer);
   }, [open, status]);
+  function refreshConnection() {
+    statusEpoch.current++;
+    setReload((n) => n + 1);
+    if (typeof BroadcastChannel === "function") {
+      const channel = new BroadcastChannel("qq-assistant-connection");
+      channel.postMessage("changed");
+      channel.close();
+    }
+  }
   function clearChat() {
     active.current?.abort();
     active.current = null;
@@ -285,7 +303,7 @@ function Assistant({
         );
       });
     } catch (reason) {
-      if (active.current === c && !c.signal.aborted) setReload((n) => n + 1);
+      if (!turn.connectionVersion && active.current === c && !c.signal.aborted) setReload((n) => n + 1);
       if (active.current === c && currentAccount() === account)
         patch(id, (t) => ({
           ...t,
@@ -297,7 +315,10 @@ function Assistant({
               : "Response interrupted.",
         }));
     } finally {
-      if (active.current === c) active.current = null;
+      if (active.current === c) {
+        active.current = null;
+      }
+      if (turn.connectionVersion && currentAccount() === account) refreshConnection();
     }
   }
   const panel = (
@@ -353,21 +374,14 @@ function Assistant({
             readingLatest.current = view.scrollHeight - view.clientHeight - view.scrollTop < 32;
         }}
       >
+        {status?.spend && <SpendCounter spend={status.spend} />}
         {section === "setup" ? (
           <ConnectionSetup
             base={base}
             account={account}
             status={status}
             refresh={() => setReload((n) => n + 1)}
-            onChange={() => {
-              statusEpoch.current++;
-              setReload((n) => n + 1);
-              if (typeof BroadcastChannel === "function") {
-                const channel = new BroadcastChannel("qq-assistant-connection");
-                channel.postMessage("changed");
-                channel.close();
-              }
-            }}
+            onChange={refreshConnection}
           />
         ) : section === "sources" ? (
           <Sources
