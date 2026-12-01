@@ -86,7 +86,7 @@ export class PersonalKeys {
     const slot = this.current(session, account, version);
     if (slot.testing || slot.key)
       reject(409, "Disconnect the current connection before testing another key.");
-    const release = usage.reserve(account);
+    const attempt = usage.begin(account);
     slot.testing = true;
     const testSignal = AbortSignal.any([signal, slot.stop.signal, AbortSignal.timeout(20000)]);
     try {
@@ -96,6 +96,7 @@ export class PersonalKeys {
       for await (const text of stream(
         { workspace: "Overview", question: "Reply with OK.", sources: [] },
         testSignal,
+        attempt.report,
       )) {
         testSignal.throwIfAborted();
         if (text.trim()) received = true;
@@ -112,7 +113,7 @@ export class PersonalKeys {
       );
     } finally {
       slot.testing = false;
-      release();
+      attempt.finish();
     }
   }
   forQuestion(session: string, account: number, version: string | undefined, signal: AbortSignal) {

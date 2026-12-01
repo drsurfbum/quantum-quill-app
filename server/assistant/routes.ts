@@ -81,7 +81,11 @@ export function registerAssistant(
                 runtime.usage,
               );
         if (!res.destroyed)
-          res.json({ connection, provider: connection.state === "connected" ? runtime.label : null });
+          res.json({
+            connection,
+            spend: runtime.usage.personal?.summary(account),
+            provider: connection.state === "connected" ? runtime.label : null,
+          });
       } finally {
         res.off("close", cancel);
       }
@@ -92,8 +96,13 @@ export function registerAssistant(
     handle(async (req, res) => {
       await owned(req, async () => {});
       if (runtime?.personal) {
-        const connection = runtime.personal.status(req.sessionID, accountForConnection(req));
-        res.json({ connection, provider: connection.state === "connected" ? runtime.label : null });
+        const account = accountForConnection(req);
+        const connection = runtime.personal.status(req.sessionID, account);
+        res.json({
+          connection,
+          spend: runtime.usage.personal?.summary(account),
+          provider: connection.state === "connected" ? runtime.label : null,
+        });
       } else res.json({ provider: runtime?.label ?? null });
     }),
   );
@@ -147,7 +156,7 @@ export function registerAssistant(
       const connection = runtime.personal
         ? runtime.personal.forQuestion(req.sessionID, accountForConnection(req), version, controller.signal)
         : { stream: runtime.stream, signal: controller.signal };
-      const release = runtime.usage.reserve(req.user!.id);
+      const attempt = runtime.usage.begin(req.user!.id);
       const stop = () => controller.abort();
       const timeout = setTimeout(stop, 60000);
       res.once("close", stop);
@@ -159,6 +168,7 @@ export function registerAssistant(
         for await (const text of connection.stream(
           { workspace: q.workspace, question: q.question, sources },
           connection.signal,
+          attempt.report,
         )) {
           connection.signal.throwIfAborted();
           size += text.length;
@@ -174,7 +184,7 @@ export function registerAssistant(
         clearTimeout(timeout);
         res.off("close", stop);
         res.end();
-        release();
+        attempt.finish();
       }
     }),
   );
