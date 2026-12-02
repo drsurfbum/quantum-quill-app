@@ -24,7 +24,11 @@ export function WorkspaceLibrary({entries,filters,onFilter,onOpen,onCreate,compa
   return <section aria-label="Story Bible library" className={`bible-library flex min-h-0 flex-col ${compact ? "h-full" : "h-full max-w-6xl mx-auto w-full"}`}>
     <div className={`shrink-0 space-y-4 ${compact ? "p-4" : "px-4 pt-5 sm:px-8 sm:pt-7"}`}>
       <div className="flex items-start justify-between gap-3">
-        <div><h1 className={compact ? "font-semibold" : "text-2xl sm:text-3xl font-semibold tracking-tight"}>Story Bible</h1>{!compact && <p className="mt-1 text-sm text-muted-foreground">The people, places & ideas behind your story.</p>}</div>
+        <div><h1 className={compact ? "font-semibold" : "text-2xl sm:text-3xl font-semibold tracking-tight"}>Story Bible</h1>
+          {!compact && <p className="mt-1 text-sm text-muted-foreground">The people, places & ideas behind your story.{" "}
+            <a className="underline underline-offset-2" href="/help/manual/story-bible.html" target="_blank" rel="noopener noreferrer">Story Bible wiki<span className="sr-only"> (opens in a new tab)</span></a>
+          </p>}
+        </div>
         <Button onClick={onCreate} size="sm" className="shrink-0 gap-2" aria-label="New entry"><Plus className="h-4 w-4"/>{compact ? "New" : "New entry"}</Button>
       </div>
       <div className="relative"><Search aria-hidden className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><Input aria-label="Search Story Bible" className="pl-9 pr-9 bg-background" value={filters.query} placeholder="Name, phrase or idea…" onChange={event=>change({query:event.target.value})}/>{filters.query && <button aria-label="Clear search" className="absolute right-2 top-2 p-1" onClick={()=>change({query:""})}><X className="h-4 w-4"/></button>}</div>

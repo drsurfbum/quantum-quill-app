@@ -80,6 +80,7 @@ export default function AuthPage() {
             <p className="text-muted-foreground">A world beside your writing.</p>
             <p className="mt-3 text-sm text-muted-foreground">Alpha preview · Start with a sample story and keep exports of writing you want to keep.</p>
             <div className="mt-2 flex flex-wrap gap-4 text-sm">
+              <a className="underline underline-offset-4" href="/help/manual/index.html">User manual</a>
               <Link className="underline underline-offset-4" href="/help/install">Add QQ to your Home Screen</Link>
               <a className="underline underline-offset-4" href="https://drsurfbum.github.io/quantum-quill-roadmap/" target="_blank" rel="noopener noreferrer">Roadmap</a>
               <a className="underline underline-offset-4" href="https://github.com/drsurfbum/quantum-quill-roadmap/issues" target="_blank" rel="noopener noreferrer">Share feedback</a>
