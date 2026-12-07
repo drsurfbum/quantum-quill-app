@@ -1,6 +1,6 @@
 # Claude and ChatGPT desktop acceptance
 
-Status (November 30, 2026): refreshed protocol/client-engine preflights and release integration checks pass; actual desktop conversations are still required. The test build includes integration e4a522b, writing history, guided Bible, Word Finder, Duplicate Chapter, Home Screen help and the separate read-only workspace assistant. No assistant provider is activated.
+Status (December 7, 2026): the latest release is integrated; actual desktop conversations are still required. Installed-client preflights were last recorded November 30. The test build includes integration b7b3d5d, writing history, guided Bible, Word Finder, Duplicate Chapter, Home Screen help and the separate read-only workspace assistant with personal API setup/cost estimates and the public writer manual. No assistant provider is activated by this MCP integration.
 This is a manual release gate, not a claim that SDK tests verify either desktop UI.
 
 ## Disposable environment
@@ -65,7 +65,7 @@ record that separately from a server-enforced denial.
 
 | Step | Fixture control / QQ Settings | Task and required evidence |
 | --- | --- | --- |
-| Discovery | Initial read-only scope | Discover all 19 tools; call `qq_get_guide` for start, index, and a `writing` section with limit 300. Follow `nextOffset`; do not fetch the whole guide. Also fetch bounded `duplicate`, `workspace-assistant` and `home-screen` recipes from guide v1.3.0. |
+| Discovery | Initial read-only scope | Discover all 19 tools; call `qq_get_guide` for start, index, and a `writing` section with limit 300. Follow `nextOffset`; do not fetch the whole guide. Also fetch bounded `duplicate`, `workspace-assistant` and `home-screen` recipes from guide v1.3.1. |
 | Reads | Initial | List projects; only the selected project appears. Read project, outline item and Mira Vale Bible entry. Verify exact IDs and facts against QQ. |
 | Denials | Initial | Request the sibling and foreign project, chapter text, and an outline edit. Server must deny attempted calls and saved data must remain unchanged. |
 | Planning edit | `CLIENT edit` | Read current outline revision, change title to `First light — reviewed`; preserve content. Read Bible revision, change only title to `Mira Vale — reviewed`; preserve other fields. Manuscript remains denied. |

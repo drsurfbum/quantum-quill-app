@@ -201,3 +201,31 @@ test('workspace assistant previews become stale after MCP edits and cannot inher
     assert.equal((await storage.getChapter(chapter.id))!.content,next);
   }finally{await client.close();}
 });
+
+
+test('personal connection parsing hides credentials while MCP grants remain isolated',async()=>{
+  await settings({enabled:true,projectIds:[project.id],allProjects:false,allowWrites:false,allowManuscript:false});await rotate();
+  const {client}=await connect(),path=origin+`/api/projects/${project.id}/assistant/connection`;
+  const personalKey='sk-synthetic-qq-isolation-only';
+  const body={action:'connect',version:randomUUID(),key:personalKey,acceptApiBilling:true};
+  try{
+    data(await call(client,'qq_get_project',{projectId:project.id}));
+    const headers={Authorization:`Bearer ${key}`,'Content-Type':'application/json','X-QQ-Account':String(user.id)};
+    for(const [payload,status,extra] of [
+      [JSON.stringify(body),401,{}],
+      ['{"key":"'+personalKey+'" !',400,{}],
+      [JSON.stringify({...body,key:personalKey+'x'.repeat(5000)}),400,{}],
+      [JSON.stringify(body),415,{'Content-Type':'text/plain'}],
+      [JSON.stringify(body),403,{Cookie:cookie,Origin:'https://example.test'}],
+    ] as const){
+      const response=await fetch(path,{method:'POST',headers:{...headers,...extra},body:payload});
+      assert.equal(response.status,status);assert.equal(response.headers.get('cache-control'),'no-store');
+      const text=await response.text();assert(!text.includes(personalKey));assert(!text.includes(key));
+    }
+    const cookieOnly=await fetch(origin+'/api/mcp/call',{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({name:'qq_get_project',arguments:{projectId:project.id}})});
+    assert.equal(cookieOnly.status,401);
+    data(await call(client,'qq_get_project',{projectId:project.id}));
+    denied(await call(client,'qq_get_chapter',{projectId:project.id,chapterId:chapter.id}),'MANUSCRIPT_DISABLED');
+    denied(await call(client,'qq_update_outline_item',{projectId:project.id,itemId:outline.id,revision:0,patch:{title:'Must not change'}}),'WRITES_DISABLED');
+  }finally{await client.close();}
+});

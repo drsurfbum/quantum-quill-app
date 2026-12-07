@@ -1,8 +1,8 @@
 # Quantum Quill local MCP 0.1.0 — release candidate
 
-This is the independently versioned **local MCP bridge**, not a downgrade of the QQ app. The app package remains `1.0.0`; the extension and MCP handshake share `0.1.0`. Earlier `0.3.0` values were unpublished development placeholders, not published releases. `manifest_version: 0.3` is the MCPB file format and remains unchanged. The field guide has its own content version, `1.3.0`.
+This is the independently versioned **local MCP bridge**, not a downgrade of the QQ app. The app package remains `1.0.0`; the extension and MCP handshake share `0.1.0`. Earlier `0.3.0` values were unpublished development placeholders, not published releases. `manifest_version: 0.3` is the MCPB file format and remains unchanged. The field guide has its own content version, `1.3.1`.
 
-The candidate is reconciled onto integration branch `codex/writing-first-layout` at `e4a522b`. A normal merge preserves the prior MCP/history integration `7101b07`, desktop acceptance fixture `0dea149` and all existing branch history. The baseline includes guided Bible, saved writing history, Word Finder, Duplicate Chapter, Home Screen help and the read-only workspace assistant. No provider or personal-provider connection is activated by this work. Plot-hole review and the other owner's local version bump/README task remain excluded.
+The candidate is reconciled onto integration branch `codex/writing-first-layout` at `b7b3d5d`. A normal merge preserves the prior MCP/history integration `7101b07`, desktop acceptance fixture `0dea149` and all existing branch history. The baseline includes guided Bible, saved writing history, Word Finder, Duplicate Chapter, Home Screen help the read-only workspace assistant, personal OpenAI setup/cost estimates and public writer manual. No provider or personal-provider connection is activated by this work. Plot-hole review and the other owner's local version bump/README task remain excluded.
 
 ## Proposed release notes
 
@@ -13,6 +13,8 @@ The candidate is reconciled onto integration branch `codex/writing-first-layout`
 - One canonical Markdown field guide, embedded into both builds, downloadable in Settings and discoverable through a bounded tool and MCP resources. Coverage checks track routes, exact tool names and source references.
 
 ## Client acceptance boundary
+
+Installed-client results below were recorded November 30; the December 7 integration does not claim new desktop conversations or re-certify a newer client version.
 
 | Client | Actual evidence | Remaining limit |
 | --- | --- | --- |
@@ -42,6 +44,16 @@ QQ_CLAUDE_BIN='<installed Claude Code executable>' node --import tsx tests/claud
 ```
 
 The Codex check isolates its configuration root, blocks inference at an unused loopback provider address, invokes actual client RPC methods, checks state through QQ, and removes its temporary configuration on exit. The Claude Code check uses a syntactically valid fictional key with no backing account and tests the handshake only. Neither script loads `.env`, a writing database or normal client configuration. SDK tests separately cover unpacked-extension portability, malformed requests, per-account isolation, protocol startup/shutdown, bounded results and invalid setup.
+
+## Integration verification — December 7, 2026
+
+- Normally merged current release `b7b3d5d` into the existing MCP branch without rebasing. The single `server/app.ts` conflict keeps both the personal-key session cleanup callback and MCP registration with its production-denial flag. The credential-specific parser, no-store responses and sanitized errors remain intact.
+- Local typecheck, build, **541 regression tests in 53 suites**, **19 MCP protocol/package tests** and guide coverage pass. A new focused test verifies bearer MCP keys cannot configure personal API connections, browser cookies cannot authorize MCP calls, malformed/oversized/unsupported/cross-origin connection requests do not echo credential text, and read-only/manuscript permissions remain enforced afterward.
+- Storage, shared schema, revision/history operations and MCP authorization/operations are unchanged from `9ff25ca`. Deployed history migrations 0007/0008 and immutable alpha schema remain byte-identical to `b7b3d5d`; undeployed MCP migration stays 0009. No database migration or real provider call was made locally.
+- The current release's personal-key/account-switch/recovery browser checks are retained, alongside all previous browser coverage. Exact-head CI results, including disposable PostgreSQL/restore and Chromium/WebKit checks, are recorded in PR #2 rather than inferred from local checks.
+- Guide v1.3.1 corrects the separate personal API setup/cost-estimate and public manual descriptions. It still exposes 27 bounded sections and 19 MCP tools. Personal API credentials and external MCP grants are independent; MCP does not configure, read or spend the personal key.
+
+Claude Desktop and ChatGPT Desktop actual conversation acceptance remains pending. No client was configured, real key entered, provider activated, PR merged or release deployed. The November 30 desktop instructions are historical until the disposable fixture is restarted for a new user-led test. See [sanitized merge receipt](verification/mcp-integration-dec07.json).
 
 ## Integration verification — November 30, 2026
 

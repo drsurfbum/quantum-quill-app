@@ -1,5 +1,5 @@
 {
-  "guideVersion": "1.3.0",
+  "guideVersion": "1.3.1",
   "routes": {
     "/admin/feedback": "feedback",
     "/": "projects",
@@ -133,7 +133,10 @@
       "client/src/components/assistant/workspace-assistant.tsx",
       "client/src/components/assistant/sources.tsx",
       "server/assistant/routes.ts",
-      "shared/workspace-assistant.ts"
+      "shared/workspace-assistant.ts",
+      "client/src/components/assistant/connection-setup.tsx",
+      "server/assistant/personal-keys.ts",
+      "client/src/components/assistant/personal-spend.tsx"
     ],
     "home-screen": [
       "client/src/pages/home-screen-guide.tsx",

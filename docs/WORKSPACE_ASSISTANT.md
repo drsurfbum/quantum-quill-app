@@ -18,24 +18,45 @@ All assistant routes require the normal authenticated session and check project 
 
 The server adapter streams the OpenAI Responses API using the pinned `gpt-5.4-mini-2026-03-17` model, `store: false`, no tools and up to 800 output tokens. A question is capped at 1,500 characters and the visible reply at 6,000 characters. Requests time out after 60 seconds. Leaving the project or stopping a reply aborts the upstream fetch. QQ sends no story content until a writer presses Send.
 
-The release can start with the assistant unconfigured. Live generation requires all four server settings below. Provision the key through QQ’s private service environment.
+### Personal OpenAI connection
+
+From any project workspace, open **Assistant → Setup → Your OpenAI key**. **Open the API key guide** opens the three-page guide in a separate tab. The writer enters a key in the masked **Personal API key** field, checks **I agree to use my OpenAI API billing.**, then selects **Test connection**. OpenAI bills the writer’s API project for this test and for subsequent questions. ChatGPT subscriptions have separate billing. Writing, saving and recovery work with the assistant disconnected. [Tester guide](../client/public/help/openai-api-key-guide.pdf)
+
+Use a dedicated OpenAI project with API billing and access to `gpt-5.4-mini-2026-03-17`. Create a project key with **Restricted** permissions. Set **Responses** (`/v1/responses`) to **Write** (`api.responses.write`) and leave every other endpoint at **None**. The connection test and chat both call this single endpoint. QQ pins its model and does not list models or use files, tools, assistants or administration APIs. [OpenAI project key permissions](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform) · [OpenAI permission names](https://developers.openai.com/api/docs/guides/terraform/service-accounts)
+
+The test sends only “Reply with OK.”, caps output at 16 tokens and times out after 20 seconds. QQ clears the input at submission. Once the test succeeds, the server holds the key in process memory for that QQ account and login session for up to eight hours. Tabs and projects in the same login share that connection. A separate sign-in requires its own connection. Disconnect, sign-out, replacing the signed-in account, expiry and server restart remove access. Disconnect also cancels active requests. Provider work already submitted may incur charges. QQ stores no personal key in its database, usage ledger, browser storage, response bodies or application logs.
+
+To rotate a key, disconnect in QQ, revoke the old project key in the OpenAI dashboard, then connect its replacement. Revocation at OpenAI also invalidates copies used by other sessions or applications.
+
+### Deployment settings
+
+The installation uses one billing mode at a time. Choose `personal` for the tester pilot. In that mode every paid request requires a verified personal connection. A missing, rejected, disconnected or expired personal key leaves generation unavailable, even if a managed key exists in the environment. The default `managed` mode preserves the existing operator-funded configuration.
 
 | Setting | Purpose |
 | --- | --- |
-| `QQ_ASSISTANT_OPENAI_KEY` | Dedicated QQ provider project key |
-| `QQ_ASSISTANT_USAGE_DB` | Absolute SQLite filename on QQ’s persistent disk, for example `/var/data/assistant/usage.sqlite`. Create the private parent directory first, outside the upload and web roots. |
-| `QQ_ASSISTANT_DAILY_CALLS` | Total allowed provider attempts per UTC day |
-| `QQ_ASSISTANT_ACCOUNT_DAILY_CALLS` | Allowed provider attempts per writer per UTC day |
+| `QQ_ASSISTANT_BILLING_MODE` | `personal` for individual writer keys or `managed` for the operator-funded provider |
+| `QQ_ASSISTANT_OPENAI_KEY` | Private server setting used only for managed mode. Omit it in personal mode. |
+| `QQ_ASSISTANT_USAGE_DB` | Absolute SQLite filename on the private persistent disk, for example `/var/data/assistant/usage.sqlite`. Create the private parent directory outside upload and web roots. |
+| `QQ_ASSISTANT_DAILY_CALLS` | Managed mode only. Maximum attempts per UTC day across QQ. |
+| `QQ_ASSISTANT_ACCOUNT_DAILY_CALLS` | Managed mode only. Maximum attempts per QQ account per UTC day. |
 
-The allowance is a hard call count. A transaction reserves each attempt before provider dispatch. Cancellations, errors and retries each consume an attempt once dispatched. Each account may have one active call and start up to four per minute. Reservations survive restarts. An abandoned concurrency lease expires after 90 seconds. These controls assume QQ's existing single service instance with a persistent disk. Multiple independent disks would require a shared usage store.
+Personal mode requires only `QQ_ASSISTANT_BILLING_MODE=personal` and the private usage database path. The daily count settings are ignored. QQ allows one active test or reply per account, including across tabs, and releases it when the request finishes. Writers can immediately start their next question. Personal mode has no QQ daily, monthly, monetary or rolling request allowance. OpenAI can still apply the writer’s own account and model limits.
 
-SQLite contains only an account ID, time, reservation ID and active flag. New reservations prune rows older than the previous UTC day. QQ writes no conversations to PostgreSQL, disk or browser storage. The app schema, migration sequence and existing bootstrap checksums are unchanged. Disabling generation requires clearing the provider setting and restarting the service. An application rollback can leave the separate usage file in place.
+Managed mode requires its key, database path and both daily limits (positive integers up to 10,000). It keeps the existing one-active and four-starts-per-minute protections. For a managed pilot allowing 20 starts per UTC day overall and four per account, use `20` and `4`. Attempts, including failures and retries, consume the allowance. Unset the usage database path and restart to disable generation in either mode. Keep request bodies and authorization headers out of proxy and APM logs.
 
-**Owner decision for a pilot.** The proposed starting allowance is 20 calls per UTC day across QQ, with at most four per writer. At 2,000 input tokens and 400 output tokens per call, 20 calls would cost about $0.066 at standard rates. Actual charges vary with token use. No provider provision or charge is part of this PR. [Model and pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+### What the personal counter measures
+
+The assistant shows the signed-in writer’s estimated USD cost for QQ personal-key calls across all their projects and sessions during the current UTC calendar month. A call belongs to the month it starts in. Tests, questions and retries count separately. A disconnect, key rotation, sign-out or restart preserves the total. The writer’s OpenAI billing dashboard includes calls outside QQ and reflects their actual billing arrangements.
+
+The estimate uses terminal Responses usage for the pinned `gpt-5.4-mini-2026-03-17` model at Standard service tier. The December 1, 2026 rate snapshot is $0.75 per million regular input tokens, $0.075 per million cached input tokens and $4.50 per million output tokens. Subtract the cached subset from total input before multiplying. Output already includes reasoning tokens. QQ adds integer nanodollars before formatting the total, so small questions accumulate without rounding loss. A terminal failure or incomplete response with usable token counts can still contribute to the estimate. A missing or inconsistent final usage record, including a cancellation, leaves that call pending or unpriced. The UI identifies these gaps and shows the date tracking began during a partial month. [OpenAI model pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [Responses usage fields](https://github.com/openai/openai-node/blob/master/src/resources/responses/responses.ts)
+
+The private SQLite ledger holds monthly aggregates keyed by account, UTC month and model/rate snapshot. Each stores the priced amount and counts of priced and unpriced calls. A temporary reservation contains an account ID, a random request identifier and its start time. Reservations and finalization are atomic. An unreleased reservation expires after 90 seconds and its attempt remains unpriced. The only installation-wide meter metadata is its start time.
+
+Personal-mode startup and reservations remove expired leases, monthly buckets older than the previous UTC month and expired count-only attempts in bounded batches of up to 64 per table. Indexed account/month lookups read aggregate rows, so summaries do not scan conversations or a log of requests. An idle or disabled meter can retain older rows until cleanup resumes. Existing managed/legacy count-only rows retain the original current-and-previous-UTC-day window. Their mode and token usage were never recorded, and previously pruned calls cannot be reconstructed. Personal estimates begin with the first metered deployment. Keep the ledger on the private persistent disk when restarting or upgrading. Replacing or rolling back the ledger can create coverage gaps. QQ stores no questions, replies, API keys or project contents in the ledger.
 
 ## Review evidence
 
-The feature branch is `codex/qq-33-workspace-assistant`. Its integration base is the verified November 20 release `0e5f7b2dd3a5feb779494eefa98422effd28403c` on `codex/writing-first-layout`. The PR carries the check results for the candidate commit.
+The personal connection builds on the integrated workspace assistant. Each feature PR carries check results for its candidate commit.
 
 The browser fixture uses the fictional Lantern Coast project and visibly identifies its deterministic provider as **Test fixture**. The production entry point has no fixture mode. To preview locally with Node 24, build the app and run the showcase in an unused loopback port.
 
@@ -46,6 +67,9 @@ NODE_ENV=test QQ_SHOWCASE_PORT=57993 QQ_DEMO_ASSISTANT=1 node --import tsx tests
 
 Use the showcase credentials in `docs/DEVELOPMENT_WORKFLOW.md`. The screenshots show the actual application. [Write](images/assistant/write-desktop.png) · [Outline](images/assistant/outline-desktop.png) · [Storyboard](images/assistant/storyboard-desktop.png) · [Story Bible](images/assistant/story-bible-desktop.png) · [Overview](images/assistant/overview-desktop.png) · [Phone](images/assistant/write-phone.png) · [Tablet](images/assistant/write-tablet.png)
 
+- `tests/personal-spend.test.ts` exercises provider-reported token arithmetic, personal usage beyond both daily settings and four starts per minute, missing receipts, account boundaries, idempotent completion, legacy coverage, monthly retention and restart.
+- `tests/personal-assistant.test.ts` exercises authenticated connection changes, concurrency, expiry, stale sessions, fixed provider requests and the usage ledger with synthetic credentials.
+- `tests/browser-personal-assistant.mjs` runs the setup, guide, billing consent, shared-browser account switch, disconnect and editor saves in Chromium and WebKit. The local showcase selects its synthetic personal provider with `QQ_DEMO_ASSISTANT=personal`.
 - `tests/workspace-assistant.test.ts` exercises authorization, explicit manuscript consent, unsupported fields, stale revisions, untrusted source data, provider framing, interrupted streams, durable allowances and byte-for-byte story equality.
 - `tests/postgres-assistant.ts` exercises the real storage reader on a fresh synthetic database, verifies PostgreSQL rejects an attempted write inside its read-only snapshot, and compares all 18 PostgreSQL tables before and after.
 - `tests/browser-workspace-assistant.mjs` runs against Chromium and WebKit. It covers all workspaces, citation cards, retries, cancellation, account and project changes, rapid typing, the 820/390/320-pixel layouts, editor identity, focus, selection and geometry. History, Word Finder, duplication, guided Bible and existing recovery tests continue in CI.

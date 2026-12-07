@@ -77,7 +77,9 @@ export default function WritingReferencePane({projectId,scene,editor,activeId,on
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </> : <><p className="text-sm">This entry is unavailable. Your manuscript words are kept.</p><Button variant="ghost" onClick={()=>onOpen(null)}>Back to references</Button></> : <>
-          <p className="text-xs text-muted-foreground">Open a card to check facts or edit details while you write. Use @ to link an element in your prose.</p>
+          <p className="text-xs text-muted-foreground">Open a card to check facts or edit details while you write.{" "}
+            <a className="underline underline-offset-2" href="/help/manual/links-in-prose.html" target="_blank" rel="noopener noreferrer">How to link words with @<span className="sr-only"> (opens in a new tab)</span></a>
+          </p>
           {ids.map(id=>{const item=entries.data?.find(e=>e.id===id);return <button key={id} className="block w-full text-left border rounded-lg p-3 hover:bg-accent" onClick={()=>onOpen(id)}><span className="block text-sm font-medium">{item?.title || "Unavailable entry"}{item && bibleEntryArchived(item) ? " · Archived" : ""}</span><span className="block mt-1 text-xs text-muted-foreground">{ranges.some(r=>r.entryId===id) ? "Mentioned in prose" : "Scene reference"}</span></button>;})}
           {!ids.length && <p className="text-sm text-muted-foreground">No references yet. Find an entry, or link one as you write.</p>}
           {scene && !scanning && <details><summary className="cursor-pointer text-xs font-medium py-2">Manage cast, locations & references</summary><SceneBibleContext scene={scene} compact onOpenEntry={onOpen} /></details>}
