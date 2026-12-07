@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { 
   Dialog, 
@@ -13,13 +13,14 @@ import StructureGuide from './structure-guide';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { readTemplateSections } from "@shared/planning";
 import { type PlotStructureTemplate } from '@shared/schema';
 
 interface TemplateSelectorProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projectId: number;
-  onSelectTemplate: (template: PlotStructureTemplate) => void;
+  onSelectTemplate: (template: PlotStructureTemplate) => Promise<void>;
 }
 
 export default function TemplateSelector({ 
@@ -48,38 +49,33 @@ export default function TemplateSelector({
     }
   }, [error, toast]);
 
-  // Handle template selection
-  const handleSelectTemplate = () => {
-    if (!selectedTemplateId) {
-      toast({
-        title: 'No template selected',
-        description: 'Please select a template to continue',
-        variant: 'destructive'
-      });
-      return;
-    }
-
-    const selectedTemplate = templates.find(t => t.id === selectedTemplateId);
-    if (selectedTemplate) {
-      onSelectTemplate(selectedTemplate);
-      onOpenChange(false);
-    }
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const select = (id: number) => {
+    if (submitting.current) return;
+    setSelectedTemplateId(id);
+    setFailure(undefined);
   };
-
-  const parseTemplateSections = (template: PlotStructureTemplate) => {
+  const apply = async (template: PlotStructureTemplate) => {
+    if (submitting.current) return;
+    select(template.id);
+    submitting.current = true;
+    setBusy(true);
     try {
-      if (typeof template.sections === 'string') {
-        return JSON.parse(template.sections);
-      }
-      return template.sections;
+      await onSelectTemplate(template);
+      onOpenChange(false);
     } catch (error) {
-      console.error('Error parsing template sections:', error);
-      return [];
+      setFailure(error instanceof Error ? error.message : "Couldn’t confirm setup. Retry this template.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   };
+  const selected = templates.find(template => template.id === selectedTemplateId);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!submitting.current) onOpenChange(next); }}>
       <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Select Plot Structure Template</DialogTitle>
@@ -108,17 +104,18 @@ export default function TemplateSelector({
               <p className="text-muted-foreground">No templates available. Please try again later.</p>
             </div>
           ) : (
-            <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <fieldset disabled={busy} className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               <legend className="sr-only">Choose a plot structure</legend>
               {templates.map((template) => {
                 const isSelected = selectedTemplateId === template.id;
+                const sections = readTemplateSections(template.sections);
                 return (
                   <Card 
                     key={template.id}
                     className={`border cursor-pointer hover:border-primary transition-colors ${
                       isSelected ? 'border-primary border-2' : 'border-border'
                     }`}
-                    onClick={() => setSelectedTemplateId(template.id)}
+                    onClick={() => select(template.id)}
                   >
                     <CardHeader>
                       <CardTitle className="flex items-start gap-2">
@@ -128,7 +125,7 @@ export default function TemplateSelector({
                           id={`plot-template-${template.id}`}
                           value={template.id}
                           checked={isSelected}
-                          onChange={() => setSelectedTemplateId(template.id)}
+                          onChange={() => select(template.id)}
                           className="mt-1 h-4 w-4 shrink-0 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         />
                         <label htmlFor={`plot-template-${template.id}`} className="cursor-pointer">{template.name}</label>
@@ -140,14 +137,14 @@ export default function TemplateSelector({
                       <div>
                       <p className="mb-2 font-medium">Structure sections:</p>
                       <ul className="list-disc pl-5 space-y-1">
-                        {parseTemplateSections(template)
-                          .slice(0, 3)
-                          .map((section: any) => (
+                        {!sections && <li>Template sections unavailable. Choose another template.</li>}
+                        {sections?.slice(0, 3)
+                          .map(section => (
                             <li key={section.key}>{section.title}</li>
                           ))}
-                        {parseTemplateSections(template).length > 3 && (
+                        {sections && sections.length > 3 && (
                           <li className="text-muted-foreground">
-                            +{parseTemplateSections(template).length - 3} more sections
+                            +{sections.length - 3} more sections
                           </li>
                         )}
                       </ul>
@@ -157,12 +154,11 @@ export default function TemplateSelector({
                       <Button 
                         variant="ghost" 
                         size="sm"
+                        disabled={!sections}
                         aria-label={`Use ${template.name} template`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedTemplateId(template.id);
-                          onSelectTemplate(template);
-                          onOpenChange(false);
+                          void apply(template);
                         }}
                       >
                         Use This Template
@@ -175,13 +171,14 @@ export default function TemplateSelector({
           )}
         </div>
         
-        <DialogFooter className="pt-4">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button 
-            disabled={!selectedTemplateId} 
-            onClick={handleSelectTemplate}
+        <p role="alert" className="text-sm text-destructive empty:hidden">{failure}</p>
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button
+            disabled={busy || !selected || !readTemplateSections(selected.sections)}
+            onClick={() => selected && void apply(selected)}
           >
-            Apply Template
+            {busy ? "Creating…" : failure ? "Retry setup" : "Apply Template"}
           </Button>
         </DialogFooter>
       </DialogContent>

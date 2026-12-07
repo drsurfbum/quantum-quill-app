@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { plotTemplates } from "../server/data/plot-templates";
 import { twoWriters } from "./helpers";
 async function setup() {
   const f = await twoWriters();
@@ -130,4 +131,52 @@ it("scene story beats round-trip independently from prose, reject invalid fields
   expect(read.storyBeats).toEqual([...beats].reverse());
   await f.agent.put(url).send({ storyBeats: [], _revision: read.revision }).expect(200);
   expect((await f.agent.get(url).expect(200)).body.content).toBe(read.content);
+});
+
+it("rolls back beat eight and returns one complete Save the Cat structure on concurrent retries", async () => {
+  const f = await twoWriters();
+  const template = await f.storage.createPlotStructureTemplate(plotTemplates.find(t => t.templateType === "save_the_cat")!);
+  const url = `/api/projects/${f.project.id}/plot-structures/from-template`;
+  const input = { requestId: randomUUID(), templateId: template.id };
+  await f.other.post(url).send(input).expect(403);
+  const insert = f.storage.createPlotStructureSection.bind(f.storage);
+  const failure = jest.spyOn(f.storage, "createPlotStructureSection").mockImplementation(async data => {
+    if (data.order === 8) throw new Error("Simulated interruption");
+    return insert(data);
+  });
+  await f.agent.post(url).send(input).expect(500);
+  expect(failure).toHaveBeenCalledTimes(8);
+  const failedId = failure.mock.calls[0][0].plotStructureId;
+  failure.mockRestore();
+  expect(await f.storage.getProjectPlotStructures(f.project.id)).toEqual([]);
+  expect(await f.storage.getPlotStructureSections(failedId)).toEqual([]);
+  expect(await f.storage.getCreationRequest(f.project.id, input.requestId)).toBeUndefined();
+
+  const create = () => f.agent.post(url).send(input).expect(201);
+  const [first, retry] = await Promise.all([create(), create()]);
+  expect(first.body.id).toBe(retry.body.id);
+  const sections = await f.storage.getPlotStructureSections(first.body.id);
+  expect(sections).toHaveLength(15);
+  expect(new Set(sections.map(s => s.sectionKey)).size).toBe(15);
+  await f.storage.updatePlotStructureSection(sections[0].id, { content: "My own opening" });
+  expect((await create()).body.id).toBe(first.body.id);
+  expect(await f.storage.getProjectPlotStructures(f.project.id)).toHaveLength(1);
+  expect((await f.storage.getPlotStructureSections(first.body.id))[0].content).toBe("My own opening");
+  await f.agent.post(url).send({ ...input, templateId: template.id + 1 }).expect(409);
+  await f.agent.post(url).send({ ...input, requestId: randomUUID() }).expect(201);
+  expect(await f.storage.getProjectPlotStructures(f.project.id)).toHaveLength(2);
+});
+
+it("validates template sections before writing and accepts native JSON arrays", async () => {
+  const f = await twoWriters();
+  const url = `/api/projects/${f.project.id}/plot-structures/from-template`;
+  const section = { key: "start", title: "First beat", order: 0 };
+  for (const sections of ["broken", [], [section, section], [section, { key: "bad" }]]) {
+    const t = await f.storage.createPlotStructureTemplate({ name: "Incomplete", templateType: "custom", sections });
+    await f.agent.post(url).send({ templateId: t.id, requestId: randomUUID() }).expect(400);
+  }
+  expect(await f.storage.getProjectPlotStructures(f.project.id)).toEqual([]);
+  const t = await f.storage.createPlotStructureTemplate({ name: "Valid", templateType: "custom", sections: [section] });
+  const result = await f.agent.post(url).send({ templateId: t.id, requestId: randomUUID() }).expect(201);
+  expect(await f.storage.getPlotStructureSections(result.body.id)).toMatchObject([{ sectionKey: "start", order: 0 }]);
 });

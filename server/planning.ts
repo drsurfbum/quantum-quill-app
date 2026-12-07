@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { canonical } from "@shared/draft";
-import { blueprintSchema, newProjectSchema, sceneCreateSchema, type BlueprintSource, type BlueprintResult } from "@shared/planning";
+import { plotSetupSchema, readTemplateSections, blueprintSchema, newProjectSchema, sceneCreateSchema, type BlueprintSource, type BlueprintResult } from "@shared/planning";
 import type { IStorage } from "./storage";
 
 function fail(status: number, message: string, code = "INVALID_PLAN"): never { throw Object.assign(new Error(message), { status, code }); }
@@ -28,6 +28,30 @@ export async function createProjectFromWizard(storage: IStorage, owner: number, 
   if (!project || project.userId !== owner) fail(409, "The project from this request is no longer available.", "CREATED_RESULT_MISSING");
   return project;
 }
+export async function createPlotFromTemplate(storage: IStorage, projectId: number, body: unknown) {
+  const input = plotSetupSchema.parse(body);
+  const result = await creation(storage, projectId, "plot-template", input, async scoped => {
+    const template = await scoped.getPlotStructureTemplate(input.templateId);
+    if (!template) fail(404, "This template is no longer available. Choose another template.");
+    const sections = readTemplateSections(template.sections);
+    if (!sections) fail(400, "This template has invalid sections. Choose another template.");
+    const plot = await scoped.createPlotStructure({
+      projectId, templateId: template.id, name: template.name, description: template.description ?? "",
+    });
+    for (const section of sections) {
+      await scoped.createPlotStructureSection({
+        plotStructureId: plot.id, sectionKey: section.key, title: section.title, order: section.order, content: "",
+      });
+    }
+    return { structureId: plot.id };
+  });
+  const structure = await storage.getPlotStructure(result.structureId);
+  if (!structure || structure.projectId !== projectId) {
+    fail(409, "The original structure was removed. Choose a template to start again.", "CREATED_RESULT_MISSING");
+  }
+  return structure;
+}
+
 export async function createSceneSafely(storage: IStorage, projectId: number, body: unknown) {
   const input = sceneCreateSchema.parse(body);
   const result = await creation(storage, projectId, "scene", input, async scoped => {

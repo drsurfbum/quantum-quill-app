@@ -6,8 +6,43 @@ import {
   InsertPlotStructure, 
   InsertPlotStructureSection
 } from '@shared/schema';
-import { queryClient, apiRequest } from '@/lib/queryClient';
+import { ApiError, currentAccount, queryClient, apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
+
+// Keep retry identity across reloads and while another tab acknowledges the same request.
+const pendingSetups = new Map<string, string>();
+
+export async function createFromTemplate(projectId: number, template: PlotStructureTemplate) {
+  const list = `/api/projects/${projectId}/plot-structures`;
+  const key = `qq:plot-setup:${currentAccount()}:${projectId}:${template.id}`;
+  let requestId = pendingSetups.get(key);
+  if (!requestId) {
+    try {
+      requestId = localStorage.getItem(key) || crypto.randomUUID();
+      localStorage.setItem(key, requestId);
+    } catch {
+      throw new Error("Allow site storage so Quantum Quill can retry setup safely.");
+    }
+    pendingSetups.set(key, requestId);
+  }
+  const clearRequest = () => {
+    if (localStorage.getItem(key) === requestId) localStorage.removeItem(key);
+    pendingSetups.delete(key);
+  };
+  try {
+    const response = await apiRequest("POST", list + "/from-template", { templateId: template.id, requestId });
+    const structure: PlotStructure = await response.json();
+    clearRequest();
+    void queryClient.invalidateQueries({ queryKey: [list] });
+    return structure;
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500 && error.status !== 408) {
+      if (error.code === "CREATED_RESULT_MISSING" || error.code === "REQUEST_REUSED" || error.status === 400) clearRequest();
+      throw error;
+    }
+    throw new Error("Couldn’t confirm setup. Retry to finish or open the saved structure without creating a duplicate.");
+  }
+}
 
 // Get all templates
 export function usePlotTemplates() {
@@ -195,48 +230,6 @@ export function usePlotStructureActions() {
       }
     }
   });
-
-  // Helper function to create a plot structure from a template
-  const createFromTemplate = async (projectId: number, template: PlotStructureTemplate) => {
-    try {
-      // Parse the template sections
-      let sections: any[] = [];
-      try {
-        if (typeof template.sections === 'string') {
-          sections = JSON.parse(template.sections) as any[];
-        } else if (Array.isArray(template.sections)) {
-          sections = template.sections;
-        }
-      } catch (error) {
-        console.error('Error parsing template sections:', error);
-        sections = [];
-      }
-
-      // Create the plot structure
-      const structure = await createPlotStructureMutation.mutateAsync({
-        projectId,
-        templateId: template.id,
-        name: template.name,
-        description: template.description || ''
-      });
-
-      // Create sections for the structure
-      for (const section of sections) {
-        await createSectionMutation.mutateAsync({
-          plotStructureId: structure.id,
-          sectionKey: section.key,
-          title: section.title,
-          content: '',
-          order: section.order
-        });
-      }
-
-      return structure;
-    } catch (error) {
-      console.error('Error creating plot structure from template:', error);
-      throw error;
-    }
-  };
 
   return {
     createPlotStructure: createPlotStructureMutation.mutate,
