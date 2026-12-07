@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 // Keep retry identity across reloads and while another tab acknowledges the same request.
 const pendingSetups = new Map<string, string>();
 
-export async function createFromTemplate(projectId: number, template: PlotStructureTemplate) {
+export async function createFromTemplate(projectId: number, template: Pick<PlotStructureTemplate, "id">) {
   const list = `/api/projects/${projectId}/plot-structures`;
   const key = `qq:plot-setup:${currentAccount()}:${projectId}:${template.id}`;
   let requestId = pendingSetups.get(key);
