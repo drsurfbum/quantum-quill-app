@@ -4,6 +4,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { plotTemplates } from '../server/data/plot-templates';
 import { getPlotStructureGuide, plotStructureGuides } from '../client/src/lib/plot-structure-guides';
+import { createFromTemplate } from '../client/src/hooks/use-plot-structure';
+import { queryClient } from '../client/src/lib/queryClient';
 import TemplateSelector from '../client/src/components/plot-structure/template-selector';
 
 const templates = plotTemplates.map((template, index) => ({ ...template, id: index + 101 }));
@@ -93,4 +95,50 @@ it('shows a clear gap for unfamiliar templates instead of attaching an unrelated
   expect(document.querySelector('a')).toBeNull();
   await act(async () => button('Use This Template').click());
   expect(select).toHaveBeenCalledWith(expect.objectContaining({ templateType: 'custom' }));
+});
+
+it('keeps the selected template open on failure and blocks double submission during retry', async () => {
+  await mount();
+  select.mockRejectedValueOnce(new Error('Couldn’t confirm setup.'));
+  await act(async () => button('Use This Template').click());
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('Couldn’t confirm');
+  expect(close).not.toHaveBeenCalled();
+  let finish!: () => void;
+  select.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+  await act(async () => { button('Retry setup').click(); button('Retry setup').click(); });
+  expect(button('Creating…').disabled).toBe(true);
+  expect(select.mock.calls).toEqual([[templates[0]], [templates[0]]]);
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => finish());
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(close).toHaveBeenCalledWith(false);
+});
+
+it('reuses an unconfirmed request across retries and starts a fresh one after acknowledgment', async () => {
+  const template = templates[5];
+  const requestId = crypto.randomUUID();
+  const key = `qq:plot-setup:31:7:${template.id}`;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: window.localStorage, configurable: true });
+  queryClient.setQueryData(['/api/user'], { id: 31 });
+  localStorage.setItem(key, requestId);
+  const send = jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Lost response'))
+    .mockImplementation(async () => Response.json({ id: 5 }));
+  try {
+    await expect(createFromTemplate(7, template)).rejects.toThrow(/Retry/);
+    expect(localStorage.getItem(key)).toBe(requestId);
+    localStorage.removeItem(key); // Another tab confirmed this setup.
+    await createFromTemplate(7, template);
+    await createFromTemplate(7, template);
+    const ids = send.mock.calls.map(([,init]) => JSON.parse(String(init?.body)).requestId);
+    expect(ids.slice(0, 2)).toEqual([requestId, requestId]);
+    expect(ids[2]).not.toEqual(requestId);
+    expect(localStorage.getItem(key)).toBeNull();
+  } finally {
+    send.mockRestore();
+    queryClient.clear();
+    localStorage.removeItem(key);
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
 });
