@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-30",
+  "releaseBase": "e4a522b50fef7290f01d73d8a0ac2ee8b00c42ef",
+  "integrationMethod": "normal merge preserving prior MCP and desktop fixture commits",
+  "syntheticOnly": true,
+  "unchangedDeployedFilesSha256": {
+    "deployment/alpha-schema.sql": "874472908a5f445afef642b72480dcc39c5d7bf6098ca5edcf509acb9a7d576a",
+    "migrations/0007_prose_versions.sql": "237b611c124c82e0e5c8e3304e230a473ab652e7a9883a8ddeffac2f62956ede",
+    "migrations/0008_prose_retention.sql": "63b0fb44bf332b9fb21358e9ad1fc392a77da039979bb5500a8abe47c9f37963"
+  },
+  "migration": "0009_agent_access.sql; explicit local-only purpose, shared checksum ledger and advisory lock, history prerequisites; no real database touched",
+  "checks": {
+    "typescript": "pass",
+    "build": "pass; existing bundle-size advisory",
+    "regression": {
+      "tests": 533,
+      "suites": 51
+    },
+    "mcp": 18,
+    "guide": {
+      "version": "1.3.0",
+      "sections": 27,
+      "tools": 19,
+      "routes": 9
+    },
+    "postgres": "agent/history migration, concurrency, rollback, scope, revocation, idempotency, copied prose isolation and assistant read-only snapshot pass",
+    "pairedRestore": {
+      "tables": 20,
+      "nonemptySyntheticAgentGrant": true,
+      "productionAgentDenied": true
+    },
+    "combinedBrowser": {
+      "chromium": 8,
+      "webkit": 8
+    },
+    "chapterCopyBrowser": "Chromium and WebKit pass",
+    "workspaceAssistantBrowser": "Chromium and WebKit pass; fictional injected provider only",
+    "settingsBrowser": "Chromium pass",
+    "homeScreenGuideBrowser": "Chromium pass; physical devices unverified",
+    "codex": "0.171.0-alpha.13.2 installed engine RPC, 19 tools; no model turn",
+    "claudeCode": "2.1.319 handshake only; no data tool call"
+  },
+  "pending": [
+    "Claude Desktop extension installation and actual conversation",
+    "ChatGPT Desktop local Work actual conversation"
+  ],
+  "hostedCi": "Exact published-head results belong to PR #2; this receipt records local verification",
+  "hostedMcp": "unsupported; production denied; no live migration",
+  "publicationScope": "feature branch and PR only; no merge, tag, deployment or release"
+}

@@ -1,3 +1,4 @@
+import { defaultAgentAccess, type AgentAccess } from "@shared/agent-access";
 import type { PickerKind } from "@shared/workspace-assistant";
 import { RETENTION_SCAN_LIMIT, type RetentionInput } from "@shared/prose-retention";
 import type { ProseVersion } from "@shared/schema";
@@ -28,6 +29,9 @@ import session from "express-session";
 import createMemoryStore from "memorystore";
 
 export interface IStorage {
+  getAgentAccess(userId: number): Promise<AgentAccess>;
+  putAgentAccess(access: AgentAccess): Promise<void>;
+  withAgentLock<T>(userId: number, work: (storage: IStorage) => Promise<T>): Promise<T>;
   assistantTitles(projectId:number, kind:PickerKind, search:string): Promise<{id:number;title:string}[]>;
   getProseRetentionRows(projectId:number, resource:ProseResource, documentId:number): Promise<RetentionInput[]>;
   keepProseVersion(projectId:number, resource:ProseResource, documentId:number, versionId:number): Promise<ProseVersion | undefined>;
@@ -131,6 +135,17 @@ export interface IStorage {
 }
 
 export class MemStorage implements IStorage {
+  private agentAccess = new Map<number, AgentAccess>();
+  private agentLocks = new Map<number, Promise<void>>();
+  async getAgentAccess(userId: number) { return structuredClone(this.agentAccess.get(userId) || defaultAgentAccess(userId)); }
+  async putAgentAccess(access: AgentAccess) { this.agentAccess.set(access.userId, structuredClone(access)); }
+  async withAgentLock<T>(userId: number, work: (storage: IStorage) => Promise<T>): Promise<T> {
+    const previous = this.agentLocks.get(userId) || Promise.resolve();
+    let release!: () => void;
+    const next = new Promise<void>(resolve => { release = resolve; });
+    this.agentLocks.set(userId, next); await previous;
+    try { return await work(this); } finally { release(); if (this.agentLocks.get(userId) === next) this.agentLocks.delete(userId); }
+  }
   async assistantTitles(projectId:number, kind:PickerKind, search:string) {
     const rows = kind === "plan" ? await this.getProjectScenes(projectId) : kind === "outline" ? await this.getProjectOutline(projectId) :
       kind === "bible" ? await this.getProjectStoryBible(projectId) :
@@ -238,12 +253,15 @@ export class MemStorage implements IStorage {
       const beforeChapters = new Map([...this.chaptersMap].filter(([,row]) => row.projectId === scope));
       const beforeScenes = new Map([...this.scenesMap].filter(([,row]) => row.projectId === scope));
       const beforeContexts = new Map([...this.sceneContexts].filter(([,row]) => row.projectId === scope));
-      const inserted = { projects: [] as number[], chapters: [] as number[], scenes: [] as number[], requests: [] as string[] };
+      const inserted = { projects: [] as number[], chapters: [] as number[], scenes: [] as number[], outline: [] as number[], bible: [] as number[], requests: [] as string[] };
       const scoped = new Proxy(storage, {
         get(target, key) {
+          if (key === "withProjectLock") return <T>(id: number, work: (s: IStorage) => Promise<T>) => target.withProjectLock(id, () => work(scoped));
           if (key === "createProject") return async (data: InsertProject) => { const row = await target.createProject(data); inserted.projects.push(row.id); return row; };
           if (key === "createChapter") return async (data: InsertChapter) => { const row = await target.createChapter(data); inserted.chapters.push(row.id); return row; };
           if (key === "createScene") return async (data: InsertScene) => { const row = await target.createScene(data); inserted.scenes.push(row.id); return row; };
+          if (key === "createOutlineItem") return async (data: InsertOutlineItem) => { const row = await target.createOutlineItem(data); inserted.outline.push(row.id); return row; };
+          if (key === "createStoryBibleEntry") return async (data: InsertStoryBibleEntry) => { const row = await target.createStoryBibleEntry(data); inserted.bible.push(row.id); return row; };
           if (key === "putCreationRequest") return async (row: CreationRequest) => { await target.putCreationRequest(row); inserted.requests.push(`${row.scope}:${row.requestId}`); };
           const value = Reflect.get(target, key); return typeof value === "function" ? value.bind(target) : value;
         },
@@ -255,6 +273,8 @@ export class MemStorage implements IStorage {
         beforeScenes.forEach((row,id) => this.scenesMap.set(id,row));
         inserted.scenes.forEach(id => this.scenesMap.delete(id));
         inserted.chapters.forEach(id => this.chaptersMap.delete(id));
+        inserted.outline.forEach(id => this.outlineItemsMap.delete(id));
+        inserted.bible.forEach(id => this.storyBibleEntriesMap.delete(id));
         inserted.projects.forEach(id => this.projectsMap.delete(id));
         inserted.requests.forEach(id => this.creationRequestsMap.delete(id));
         throw error;

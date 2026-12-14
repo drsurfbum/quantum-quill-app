@@ -94,4 +94,9 @@ See [testing](README-Testing.md), [hosted alpha operations](docs/HOSTED_ALPHA.md
 
 Completed features are checked, committed, and pushed to their feature branches. **Merging and deployment are separate decisions.** See [development workflow](docs/DEVELOPMENT_WORKFLOW.md). The original recovered records and backups remain the rollback point; history is preserved in the [restart audit](docs/RESTART_AUDIT.md) and [Antigravity comparison](docs/ANTIGRAVITY_COMPARISON.md).
 
-Local feature branch: the [Home Screen guide](docs/HOME_SCREEN_GUIDE.md) adds `/help/install` with iPad Safari and Android Chrome steps, linked from Login and Help. Original tablet illustrations use fictional QQ writing. Browser installation and shortcut choices are distinguished; this page is not deployed yet.
+## Local writing-assistant access
+
+An opt-in [local MCP preview](docs/MCP.md) lets a trusted assistant read and edit permitted projects through supported QQ operations. Settings → Agents controls selected/all projects, editing, separate manuscript access and a revocable connection key. Permissions apply to subsequent calls without restarting the client; edits require current revisions. It runs over stdio and does not enable MCP on the hosted alpha.
+
+The [QQ field guide](docs/QQ_FIELD_GUIDE.md) provides writer and agent recipes. Local Settings includes a Claude Desktop extension preview, ready-to-copy Codex setup, and a real local MCP test. See [MCP 0.1.0 readiness](docs/MCP_RELEASE_0_1_0.md) for verified clients and remaining acceptance limits. Newly connected agents discover the guide through `qq_get_guide` without a repository checkout.
+The [Home Screen guide](docs/HOME_SCREEN_GUIDE.md) adds `/help/install` with iPad Safari and Android Chrome steps, linked from Login and Help. Original tablet illustrations use fictional QQ writing. Browser installation and shortcut choices are distinguished; the guide is included in the release baseline.
