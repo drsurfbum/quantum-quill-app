@@ -1,3 +1,4 @@
+import { useBibleViewport } from "@/hooks/use-bible-viewport";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useLocation, useSearch, Link } from "wouter";
@@ -60,9 +61,10 @@ function StoryBibleWorkspace({projectId}:{projectId:number}) {
     } catch(cause) {setCreateError(cause instanceof Error ? cause.message : "Entry could not be created. Your name is still here.");}
     finally {createLock.current=false;setCreateBusy(false);}
   }
+  const viewportRef = useBibleViewport(Boolean(project));
   if(!project) return <main className="p-8"><p role="status">{projectLoading ? "Opening your workspace…" : "This project is unavailable."}</p><Link href="/" className="underline text-sm">Back to projects</Link></main>;
   const libraryProps = {entries:entries.data || [],filters,onFilter:setFilters,onOpen:(entry:StoryBibleEntry)=>void openEntry(entry),onCreate:openCreate,loading:entries.isLoading,error:entries.isError,retry:()=>void entries.refetch()};
-  return <main className="h-dvh flex flex-col overflow-hidden bg-background">
+  return <main ref={viewportRef} className="h-dvh flex flex-col overflow-hidden bg-background">
     <WorkspaceHeader project={project}/>
     {fromScene>0 && <SceneReturn sceneId={fromScene} projectId={projectId}/>}
     {navigationError && <p role="alert" className="shrink-0 border-b px-4 py-3 text-sm text-destructive">{navigationError}</p>}
