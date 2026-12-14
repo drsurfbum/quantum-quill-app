@@ -141,3 +141,29 @@
 /* Native scrolling remains available to touch, wheels and virtual option focus. */
 .bible-picker-options { overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
 .bible-picker-options::-webkit-scrollbar { display: none; }
+
+/* Only the list and the active tab should scroll when WebKit reveals a caret.
+   Unlike overflow:hidden, clip cannot be scrolled by browser focus handling. */
+.bible-touch-viewport {
+  container: bible-screen / size;
+  position: fixed;
+  inset-inline: 0;
+  overflow: clip;
+}
+.bible-touch-viewport > [role="region"] { overflow: clip; }
+.bible-touch-viewport .bible-tab-panel {
+  container-type: size;
+  overscroll-behavior-y: contain;
+}
+.bible-touch-viewport .bible-tab-panel :is(input, textarea) { font-size: 16px; }
+.bible-touch-viewport .bible-tab-panel textarea[aria-label="Story notes"] {
+  min-height: min(300px, 100cqh);
+}
+
+/* Leave room for several lines above a landscape software keyboard. */
+@container bible-screen (max-height: 560px) {
+  .bible-touch-viewport .bible-tab-panel { padding-block: .5rem; }
+  .bible-entry-header { padding-top: .25rem; }
+  .bible-entry-title { display: none; }
+  .bible-entry-workspace .bible-entry-tabs button { padding-block: .25rem; }
+}
