@@ -8,7 +8,7 @@ import { readSceneContext, saveSceneContext, sceneUses } from "./scene-context";
 import { imageType, safeImageName, readProjectImage, userCanReadImage } from "./upload-access";
 import { manuscriptStructure, organizeManuscript } from "./manuscript";
 import { collectExport, exportOptions, renderExport } from "./export";
-import { createProjectFromWizard, createSceneSafely, blueprintSource, buildBlueprint } from "./planning";
+import { createPlotFromTemplate, createProjectFromWizard, createSceneSafely, blueprintSource, buildBlueprint } from "./planning";
 import { scenePatchSchema } from "@shared/planning";
 import { relationshipInput } from "@shared/relationships";
 import { createRelationship, changeRelationship, projectRelationships } from "./relationships";
@@ -354,6 +354,10 @@ export function registerRoutes(app: Express, storage: IStorage, directory = path
     const template = await storage.getPlotStructureTemplate(routeId(req.params.id));
     if (!template) fail(404, "Template not found");
     res.json(template);
+  }));
+  app.post("/api/projects/:projectId/plot-structures/from-template", handler(async (req, res) => {
+    const project = await projectFor(req, routeId(req.params.projectId));
+    res.status(201).json(await createPlotFromTemplate(storage, project.id, req.body));
   }));
   const plot = insertPlotStructureSchema.extend({ projectId: idSchema, templateId: idSchema, name: title, parentId: idSchema.nullable().optional() }).strict();
   resource<PlotStructure, z.infer<typeof plot>>(storage => ({ lockWrites: true, route: "plot-structures", listRoute: "plot-structures", schema: plot,

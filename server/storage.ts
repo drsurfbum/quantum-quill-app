@@ -238,9 +238,14 @@ export class MemStorage implements IStorage {
       const beforeChapters = new Map([...this.chaptersMap].filter(([,row]) => row.projectId === scope));
       const beforeScenes = new Map([...this.scenesMap].filter(([,row]) => row.projectId === scope));
       const beforeContexts = new Map([...this.sceneContexts].filter(([,row]) => row.projectId === scope));
-      const inserted = { projects: [] as number[], chapters: [] as number[], scenes: [] as number[], requests: [] as string[] };
+      const inserted = { plots: [] as number[], projects: [] as number[], chapters: [] as number[], scenes: [] as number[], requests: [] as string[] };
       const scoped = new Proxy(storage, {
         get(target, key) {
+          if (key === "createPlotStructure") return async (data: InsertPlotStructure) => {
+            const plot = await target.createPlotStructure(data);
+            inserted.plots.push(plot.id);
+            return plot;
+          };
           if (key === "createProject") return async (data: InsertProject) => { const row = await target.createProject(data); inserted.projects.push(row.id); return row; };
           if (key === "createChapter") return async (data: InsertChapter) => { const row = await target.createChapter(data); inserted.chapters.push(row.id); return row; };
           if (key === "createScene") return async (data: InsertScene) => { const row = await target.createScene(data); inserted.scenes.push(row.id); return row; };
@@ -253,6 +258,12 @@ export class MemStorage implements IStorage {
         beforeContexts.forEach((row,id) => this.sceneContexts.set(id,row));
         beforeChapters.forEach((row,id) => this.chaptersMap.set(id,row));
         beforeScenes.forEach((row,id) => this.scenesMap.set(id,row));
+        for (const plotId of inserted.plots) {
+          for (const [id, section] of this.plotStructureSectionsMap) {
+            if (section.plotStructureId === plotId) this.plotStructureSectionsMap.delete(id);
+          }
+          this.plotStructuresMap.delete(plotId);
+        }
         inserted.scenes.forEach(id => this.scenesMap.delete(id));
         inserted.chapters.forEach(id => this.chaptersMap.delete(id));
         inserted.projects.forEach(id => this.projectsMap.delete(id));

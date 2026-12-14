@@ -9,6 +9,23 @@ export const projectSettingsSchema = z.object({
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 const title = z.string().trim().min(1, "Enter a title.").max(500);
 export const positiveId = z.number().int().positive().max(2147483647);
+export const plotSetupSchema = z.object({ requestId: z.string().uuid(), templateId: positiveId }).strict();
+
+const templateSections = z.array(z.object({
+  key: z.string().trim().min(1).max(100),
+  title,
+  order: z.number().int(),
+})).min(1).refine(rows => new Set(rows.map(row => row.key)).size === rows.length);
+
+// Earlier templates stored a JSON string inside the JSON column.
+export function readTemplateSections(raw: unknown) {
+  if (typeof raw === "string") {
+    try { raw = JSON.parse(raw); } catch { return undefined; }
+  }
+  const parsed = templateSections.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export const newProjectSchema = z.object({
   requestId: z.string().uuid(), title, description: z.string().max(10000).default(""), settings: projectSettingsSchema,
 }).strict();

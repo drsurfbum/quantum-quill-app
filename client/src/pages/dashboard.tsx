@@ -86,24 +86,9 @@ export default function Dashboard() {
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div className="border rounded-lg p-4 bg-card shadow-sm hover:shadow transition-shadow">
-                    <h3 className="font-medium mb-1">Create your first project</h3>
-                    <p className="text-sm text-muted-foreground mb-4">
-                      Start your writing journey by creating a new project
-                    </p>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="w-full"
-                      onClick={handleCreateProject}
-
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Create Project
-                    </Button>
-                  </div>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  Choose New Project above to start your first story.
+                </p>
               )}
             </div>
             

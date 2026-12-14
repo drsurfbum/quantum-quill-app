@@ -4,8 +4,7 @@ import BlueprintWizard from '@/components/blueprint-wizard';
 import { useAuth } from '@/hooks/use-auth';
 import { 
   useProjectPlotStructures, 
-  usePlotStructureActions,
-  usePlotTemplates
+  usePlotStructureActions
 } from '@/hooks/use-plot-structure';
 import { queryClient } from '@/lib/queryClient';
 import { Button } from '@/components/ui/button';
@@ -74,25 +73,18 @@ export default function PlotStructureManager({ projectId }: PlotStructureManager
       setPlotStructureId(requestedStructure);
     }
   }, [requestedStructure, plotStructures, setPlotStructureId]);
-  const { data: templates = [], isLoading: isLoadingTemplates } = usePlotTemplates();
   const { createFromTemplate, deletePlotStructure } = usePlotStructureActions();
+  const activeProject = useRef<number | null>(null);
+  useEffect(() => {
+    activeProject.current = numericProjectId;
+    return () => { activeProject.current = null; };
+  }, [numericProjectId]);
 
   const handleCreateFromTemplate = async (template: PlotStructureTemplate) => {
-    try {
-      const newStructure = await createFromTemplate(numericProjectId, template);
-      setPlotStructureId(newStructure.id);
-      toast({
-        title: 'Plot structure created',
-        description: `${template.name} structure has been created successfully.`
-      });
-    } catch (error) {
-      console.error('Error creating plot structure:', error);
-      toast({
-        title: 'Failed to create plot structure',
-        description: 'An error occurred while creating the plot structure.',
-        variant: 'destructive'
-      });
-    }
+    const structure = await createFromTemplate(numericProjectId, template);
+    if (activeProject.current !== numericProjectId) return;
+    setPlotStructureId(structure.id);
+    toast({ title: 'Plot structure created', description: `${structure.name} is ready.` });
   };
 
   const handleDeletePlotStructure = async () => {
@@ -203,7 +195,8 @@ export default function PlotStructureManager({ projectId }: PlotStructureManager
       )}
 
       {/* Template selector dialog */}
-      <TemplateSelector 
+      <TemplateSelector
+        key={`${user?.id}:${numericProjectId}`}
         open={templateSelectorOpen} 
         onOpenChange={setTemplateSelectorOpen}
         projectId={numericProjectId}
